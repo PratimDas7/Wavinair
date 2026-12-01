@@ -1,4 +1,4 @@
-const CACHE = "wavinair-v8";
+const CACHE = "wavinair-v10";
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./index.html", "./manifest.json", "./logo.png", "./icon-192.png", "./icon-512.png"])));

@@ -5,69 +5,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Wavinair</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#000000">
 <style>
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
-  html,body { height:100%; overflow:hidden; background:#fff; color:#111; font-family:system-ui,-apple-system,Roboto,sans-serif; }
-  body { display:flex; flex-direction:column; height:100dvh; }
-  header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:6px 12px; }
-  header img { width:34px; }
-  h1 { font-size:18px; margin-right:auto; }
-  header button { padding:7px 11px; font:600 13px system-ui,sans-serif; background:#f1f2f4; border:0; border-radius:16px; }
-  main { flex:1; position:relative; min-height:0; background:#0b1018; }
-  canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
-  #start { position:absolute; inset:0; margin:auto; width:200px; height:50px; font:600 16px system-ui,sans-serif; background:#fff; border:0; border-radius:25px; }
-  #msg { padding:7px 12px; text-align:center; font-size:13px; color:#444; }
+  html,body { height:100%; overflow:hidden; background:#000; color:#fff; font-family:system-ui,-apple-system,Roboto,sans-serif; }
+  canvas { position:fixed; inset:0; width:100%; height:100%; touch-action:none; }
   video { position:absolute; width:1px; height:1px; opacity:0; }
-  body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
-  header button { cursor:pointer; min-height:36px; }
-  #start { cursor:pointer; }
-  /* small phones */
-  @media (max-width:480px) {
-    header h1 { font-size:17px; }
-    header button { flex:1; }
-    header h1 { flex:1 0 calc(100% - 50px); }
-  }
-  /* phone held sideways: give the drums more height */
-  @media (max-height:500px) {
-    header { padding:3px 10px; }
-    header img { width:28px; }
-    header button { min-height:30px; padding:4px 10px; }
-    #msg { padding:3px 8px; font-size:12px; }
-  }
-  /* tablets, laptops and PCs */
-  @media (min-width:900px) and (min-height:600px) {
-    header { padding:12px 24px; }
-    header h1 { font-size:24px; }
-    header button { font-size:15px; padding:10px 18px; }
-    #msg { font-size:16px; padding:12px; }
-  }
+  button { font:600 14px system-ui,sans-serif; border:0; cursor:pointer; color:#fff; background:none; }
+  #msg { position:fixed; top:calc(14px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:max-content; max-width:90%; padding:9px 16px; border-radius:20px; background:rgba(0,0,0,.6); font-size:13px; text-align:center; pointer-events:none; }
+  #msg:empty { display:none; }
+  nav { position:fixed; bottom:calc(16px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%); display:flex; gap:4px; padding:5px; border-radius:30px; background:rgba(0,0,0,.6); white-space:nowrap; }
+  nav button { display:flex; align-items:center; gap:7px; padding:11px 15px; border-radius:24px; }
+  nav button.on { background:#fff; color:#000; }
+  .dot { width:11px; height:11px; border-radius:50%; border:2px solid currentColor; }
+  #intro { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:32px; background:#fff; color:#111; text-align:center; }
+  #intro img { width:110px; }
+  #intro h1 { font-size:28px; letter-spacing:-.5px; }
+  #intro p { color:#666; font-size:15px; max-width:300px; line-height:1.5; }
+  #start { margin-top:10px; width:100%; max-width:300px; padding:15px; border-radius:12px; background:#111; font-size:16px; }
 </style>
 </head>
 <body>
-<header>
-  <img src="logo.png" alt=""><h1>Wavinair</h1>
-  <button id="s1">Set stick 1</button>
-  <button id="s2">Set stick 2</button>
-  <button id="flip">Mirror on</button>
-</header>
-<main>
-  <canvas id="c"></canvas>
-  <button id="start">Start camera</button>
-</main>
-<div id="msg">Put bright tape on your stick tip, then tap Start.</div>
+<canvas id="c"></canvas>
 <video id="v" playsinline muted></video>
+<div id="msg"></div>
+<nav>
+  <button id="s0"><span class="dot"></span>Stick 1</button>
+  <button id="s1"><span class="dot"></span>Stick 2</button>
+  <button id="flip">Mirror on</button>
+</nav>
+<div id="intro">
+  <img src="logo.png" alt="">
+  <h1>Wavinair</h1>
+  <p>Play drums in the air. Put bright tape on one or two sticks, using a different colour for each.</p>
+  <button id="start">Start playing</button>
+</div>
 
 <script>
 const $ = id => document.getElementById(id);
 const video = $("v"), canvas = $("c"), g = canvas.getContext("2d"), msg = $("msg");
-
-// small copy of the camera picture: fewer pixels = faster tracking
 const small = document.createElement("canvas");
 const sg = small.getContext("2d", { willReadFrequently: true });
 
-let audio, master, noise, mirror = true, setting = null, area = null;
-const sticks = [{ color: null, ring: "#14e0ff" }, { color: null, ring: "#ff4fd8" }];
+let audio, master, noise, mirror = true, setting = null, W = 0, H = 0, msgTimer;
+const sticks = [0, 1].map(() => ({ color: null, ink: "#fff", trail: [] }));
+
+function say(text, hide) {
+  clearTimeout(msgTimer);
+  msg.textContent = text;
+  if (hide) msgTimer = setTimeout(() => msg.textContent = "", 2500);
+}
 
 /* ---------- Sound ---------- */
 function initAudio() {
@@ -108,14 +95,15 @@ function hiss(volume, length, cutoff) {
   s.stop(audio.currentTime + length);
 }
 
-// x, y = position on the picture (0 to 1)
+// x, y = position on the screen (0 to 1)
 const DRUMS = [
-  { name: "Hi-hat", x: .13, y: .50, metal: true, play: v => hiss(.5 * v, .08, 7000) },
-  { name: "Tom",    x: .50, y: .48, play: v => tone(220, 110, "sine", v, .35) },
-  { name: "Crash",  x: .87, y: .50, metal: true, play: v => hiss(.5 * v, 1.2, 4000) },
-  { name: "Snare",  x: .315, y: .80, play: v => { hiss(.8 * v, .2, 1500); tone(190, 120, "triangle", .5 * v, .15); } },
-  { name: "Kick",   x: .685, y: .80, play: v => tone(150, 45, "sine", 1.2 * v, .4) }
+  { name: "Hi-hat", x: .17,  y: .55, color: "#ffd60a", metal: true, play: v => hiss(.5 * v, .08, 7000) },
+  { name: "Tom",    x: .50,  y: .53, color: "#bf5af2", play: v => tone(220, 110, "sine", v, .35) },
+  { name: "Crash",  x: .83,  y: .55, color: "#ff9f0a", metal: true, play: v => hiss(.5 * v, 1.2, 4000) },
+  { name: "Snare",  x: .335, y: .76, color: "#0a84ff", play: v => { hiss(.8 * v, .2, 1500); tone(190, 120, "triangle", .5 * v, .15); } },
+  { name: "Kick",   x: .665, y: .76, color: "#ff375f", play: v => tone(150, 45, "sine", 1.2 * v, .4) }
 ];
+const radius = () => Math.min(W * .14, H * .15);
 
 /* ---------- Colour tracking ---------- */
 function hsv(r, gr, b) {
@@ -124,183 +112,234 @@ function hsv(r, gr, b) {
   if (d) h = max === r ? ((gr - b) / d + 6) % 6 : max === gr ? (b - r) / d + 2 : (r - gr) / d + 4;
   return [h * 60, max ? d / max : 0, max / 255];
 }
+const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 
+// loose enough to survive motion blur and changing light
 function matches(data, i, c) {
-  const [h, s, v] = hsv(data[i], data[i + 1], data[i + 2]);
-  const diff = Math.abs(h - c[0]);
-  return Math.min(diff, 360 - diff) < 16 && s > Math.max(.3, c[1] * .6) && v > Math.max(.2, c[2] * .4);
+  const r = data[i], gr = data[i + 1], b = data[i + 2];
+  const max = Math.max(r, gr, b), d = max - Math.min(r, gr, b);
+  if (max < 45 || d < max * Math.max(.32, c[1] * .5)) return false;
+  return hueGap(hsv(r, gr, b)[0], c[0]) < 18;
 }
 
-// centre of the matching colour inside a box
-function search(data, w, h, c, x0, y0, x1, y1) {
-  let n = 0, sx = 0, sy = 0;
-  for (let y = Math.max(0, y0 | 0); y < Math.min(h, y1); y++) {
-    for (let x = Math.max(0, x0 | 0); x < Math.min(w, x1); x++) {
-      if (matches(data, (y * w + x) * 4, c)) { n++; sx += x; sy += y; }
+// all patches of one colour inside a box
+function patches(data, w, h, c, x0, y0, x1, y1) {
+  x0 = Math.max(0, x0 | 0); y0 = Math.max(0, y0 | 0);
+  x1 = Math.min(w, Math.ceil(x1)); y1 = Math.min(h, Math.ceil(y1));
+  const seen = new Uint8Array(w * h), found = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const start = y * w + x;
+    if (seen[start]) continue;
+    seen[start] = 1;
+    if (!matches(data, start * 4, c)) continue;
+    const stack = [start];
+    let n = 0, sx = 0, sy = 0, hx = 0, hy = 0;
+    while (stack.length) {
+      const p = stack.pop(), px = p % w, py = (p / w) | 0;
+      n++; sx += px; sy += py;
+      const hue = hsv(data[p * 4], data[p * 4 + 1], data[p * 4 + 2])[0] * Math.PI / 180;
+      hx += Math.cos(hue); hy += Math.sin(hue);
+      for (const q of [px > x0 ? p - 1 : -1, px < x1 - 1 ? p + 1 : -1, py > y0 ? p - w : -1, py < y1 - 1 ? p + w : -1]) {
+        if (q >= 0 && !seen[q]) {
+          seen[q] = 1;
+          if (matches(data, q * 4, c)) stack.push(q);
+        }
+      }
     }
+    if (n >= 4) found.push({ n, x: (sx / n + .5) / w, y: (sy / n + .5) / h, hue: (Math.atan2(hy, hx) * 180 / Math.PI + 360) % 360 });
   }
-  return n >= 6 ? { x: sx / n, y: sy / n } : null;
+  return found;
 }
 
-function strike(drum, speed) {
-  const volume = Math.min(1, .35 + speed * .25);   // harder swing = louder
-  drum.play(volume);
-  drum.flash = performance.now();
+function find(stick, data, w, h, now) {
+  const last = stick.pos;
+  // where the tip should be now, judging by how it was moving
+  if (last && now - last.t < 200) {
+    const dt = (now - last.t) / 1000;
+    const gx = last.x + stick.vx * dt, gy = last.y + stick.vy * dt, r = .22;
+    const near = patches(data, w, h, stick.color, (gx - r) * w, (gy - r) * h, (gx + r) * w, (gy + r) * h);
+    const score = p => Math.min(p.n, 120) / (1 + 25 * Math.hypot(p.x - gx, p.y - gy));
+    if (near.length) return near.sort((p, q) => score(q) - score(p))[0];
+  }
+  // lost: look over the whole picture for the biggest patch
+  return patches(data, w, h, stick.color, 0, 0, w, h).filter(p => p.n >= 6).sort((p, q) => q.n - p.n)[0];
+}
+
+function drumAt(x, y) {
+  const r = radius();
+  return DRUMS.find(d => ((x - d.x) * W / (r * 1.05)) ** 2 + ((y - d.y) * H / (r * .65)) ** 2 < 1);
 }
 
 function track(stick, data, w, h, now) {
   if (!stick.color) return;
-  const last = stick.pos;
-  let found = null;
-  // look near the last position first, then everywhere
-  if (last) {
-    const px = last.x * w, py = last.y * h, r = w * .18;
-    found = search(data, w, h, stick.color, px - r, py - r, px + r, py + r);
+  const found = find(stick, data, w, h, now);
+  if (!found) {
+    // forget it only after a short gap, so one blurred frame does not break the swing
+    if (stick.pos && now - stick.pos.t > 200) { stick.pos = null; stick.inside = null; }
+    return;
   }
-  if (!found) found = search(data, w, h, stick.color, 0, 0, w, h);
-  if (!found) { stick.pos = null; stick.inside = null; return; }
+  // follow slow lighting changes without drifting to another colour
+  const turn = ((found.hue - stick.color[0] + 540) % 360) - 180;
+  const next = (stick.color[0] + turn * .05 + 360) % 360;
+  if (hueGap(next, stick.base) < 10) stick.color[0] = next;
 
-  const pos = { x: found.x / w, y: found.y / h, t: now };
+  const last = stick.pos, pos = { x: found.x, y: found.y, t: now };
   stick.pos = pos;
-  if (!last) return;
-  const vy = (pos.y - last.y) / Math.max(.001, (now - last.t) / 1000);  // + means moving down
+  stick.trail = stick.trail.filter(p => now - p.t < 160).concat(pos);
+  if (!last || now - last.t > 200) { stick.vx = stick.vy = 0; return; }
+  const dt = Math.max(.008, (now - last.t) / 1000);
+  stick.vx = (pos.x - last.x) / dt;
+  stick.vy = (pos.y - last.y) / dt;   // + means moving down
 
-  // check points along the path, so a very fast swing cannot jump over a drum
   let touched = null;
-  for (let k = 1; k <= 6; k++) {
-    const x = last.x + (pos.x - last.x) * k / 6, y = last.y + (pos.y - last.y) * k / 6;
-    const d = DRUMS.find(d => ((x - d.x) / .12) ** 2 + ((y - d.y) / .14) ** 2 < 1);
-    if (d) { touched = d; break; }
+  for (let k = 1; k <= 8 && !touched; k++) {
+    touched = drumAt(last.x + (pos.x - last.x) * k / 8, last.y + (pos.y - last.y) * k / 8);
   }
-  if (touched && touched !== stick.inside && vy > .25 && now - (touched.last || 0) > 90) {
-    touched.last = now;
+  stick.hits = stick.hits || {};
+  if (touched && touched !== stick.inside && stick.vy > .22 && now - (stick.hits[touched.name] || 0) > 90) {
+    stick.hits[touched.name] = now;
     stick.inside = touched;
-    strike(touched, vy);
+    touched.play(Math.min(1, .35 + stick.vy * .25));
+    touched.flash = now;
   }
-  // lifting the stick, or leaving the drum, gets it ready for the next hit
-  if (!touched || vy < -.2) stick.inside = null;
+  if (!touched || stick.vy < -.15) stick.inside = null;
 }
 
-/* ---------- Screen ---------- */
-function fit() {
+/* ---------- Camera picture ---------- */
+// draws the camera so that it fills the whole screen
+function paint(ctx, w, h) {
+  const s = Math.max(w / video.videoWidth, h / video.videoHeight);
+  const vw = video.videoWidth * s, vh = video.videoHeight * s;
+  ctx.save();
+  if (mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(video, (w - vw) / 2, (h - vh) / 2, vw, vh);
+  ctx.restore();
+}
+
+function readFrame() {
+  const k = 280 / Math.max(W, H);
+  const w = Math.round(W * k), h = Math.round(H * k);
+  if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
+  paint(sg, w, h);
+  return sg.getImageData(0, 0, w, h);
+}
+
+// tracking runs once per camera frame
+function onFrame() {
+  const p = readFrame(), now = performance.now();
+  sticks.forEach(s => track(s, p.data, p.width, p.height, now));
+  nextFrame();
+}
+function nextFrame() {
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
+  else requestAnimationFrame(onFrame);
+}
+
+/* ---------- Drawing (runs at screen speed, so movement looks smooth) ---------- */
+function oval(x, y, rx, ry, fill, line, width) {
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (line) { g.strokeStyle = line; g.lineWidth = width; g.stroke(); }
+}
+
+function drawDrum(d, now) {
+  const f = Math.max(0, 1 - (now - (d.flash || -1e9)) / 200);
+  const r = radius() * (1 + f * .08), ry = r * .46;
+  const x = d.x * W, y = d.y * H + f * 4, depth = d.metal ? 3 : r * .28;
+  oval(x, y + depth, r, ry, "rgba(0,0,0,.45)", d.color, 2);
+  oval(x, y, r, ry, "rgba(18,18,20,.62)", d.color, 3);
+  if (f) { g.globalAlpha = f; oval(x, y, r, ry, d.color); g.globalAlpha = 1; }
+  oval(x, y, r * .72, ry * .72, null, "rgba(255,255,255,.18)", 1);
+  g.fillStyle = "#fff";
+  g.font = "600 " + Math.max(12, Math.min(20, r * .25)) + "px system-ui";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(d.name, x, y);
+}
+
+function drawStick(s, now) {
+  if (!s.pos) { s.shown = null; return; }
+  const ahead = Math.min(.035, (now - s.pos.t) / 1000);
+  const goal = { x: (s.pos.x + (s.vx || 0) * ahead) * W, y: (s.pos.y + (s.vy || 0) * ahead) * H };
+  if (!s.shown) s.shown = goal;
+  s.shown = { x: s.shown.x + (goal.x - s.shown.x) * .65, y: s.shown.y + (goal.y - s.shown.y) * .65 };
+
+  const trail = s.trail.filter(p => now - p.t < 160);
+  g.lineCap = "round";
+  for (let i = 1; i < trail.length; i++) {
+    g.beginPath();
+    g.moveTo(trail[i - 1].x * W, trail[i - 1].y * H);
+    g.lineTo(trail[i].x * W, trail[i].y * H);
+    g.globalAlpha = .8 * i / trail.length;
+    g.strokeStyle = s.ink;
+    g.lineWidth = 2 + 8 * i / trail.length;
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  oval(s.shown.x, s.shown.y, 14, 14, s.ink, "#fff", 4);
+}
+
+function draw() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
-  const W = canvas.clientWidth, H = canvas.clientHeight;
+  W = canvas.clientWidth;
+  H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
   }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const s = Math.min(W / video.videoWidth, H / video.videoHeight);
-  const w = video.videoWidth * s, h = video.videoHeight * s;
-  area = { x: (W - w) / 2, y: (H - h) / 2, w, h };
-  g.clearRect(0, 0, W, H);
-}
-
-function readFrame() {
-  small.width = 200;
-  small.height = Math.round(200 * video.videoHeight / video.videoWidth);
-  sg.save();
-  if (mirror) { sg.translate(small.width, 0); sg.scale(-1, 1); }
-  sg.drawImage(video, 0, 0, small.width, small.height);
-  sg.restore();
-  return sg.getImageData(0, 0, small.width, small.height);
-}
-
-function draw() {
-  fit();
-  const a = area, now = performance.now();
-  g.save();
-  if (mirror) { g.translate(a.x * 2 + a.w, 0); g.scale(-1, 1); }
-  g.drawImage(video, a.x, a.y, a.w, a.h);
-  g.restore();
-
-  DRUMS.forEach(d => {
-    const f = Math.max(0, 1 - (now - (d.flash || -1e9)) / 180);
-    const x = a.x + d.x * a.w, y = a.y + d.y * a.h + f * 7;
-    const rx = a.w * .12, ry = a.h * .095, depth = d.metal ? 7 : a.h * .07;
-    const oval = (cy, fill) => {
-      g.beginPath();
-      g.ellipse(x, cy, rx, ry, 0, 0, Math.PI * 2);
-      g.fillStyle = fill;
-      g.fill();
-      g.lineWidth = 3;
-      g.strokeStyle = "#14b8d8";
-      g.stroke();
-    };
-    oval(y + depth, "rgba(8,114,196,.5)");
-    oval(y, f ? "rgba(79,224,238,.9)" : d.metal ? "rgba(200,210,225,.55)" : "rgba(255,255,255,.55)");
-    g.fillStyle = "#06101c";
-    g.font = "bold " + Math.max(12, Math.min(28, a.w * .03)) + "px system-ui";
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.fillText(d.name, x, y);
-  });
-
-  sticks.forEach(s => {
-    if (!s.pos) return;
-    g.beginPath();
-    g.arc(a.x + s.pos.x * a.w, a.y + s.pos.y * a.h, Math.max(10, a.w * .02), 0, Math.PI * 2);
-    g.lineWidth = 4;
-    g.strokeStyle = s.ring;
-    g.stroke();
-  });
-}
-
-// runs once for every new camera frame
-function onFrame() {
-  const picture = readFrame();
   const now = performance.now();
-  sticks.forEach(s => track(s, picture.data, picture.width, picture.height, now));
-  draw();
-  next();
-}
-function next() {
-  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
-  else requestAnimationFrame(onFrame);
+  paint(g, W, H);
+  DRUMS.forEach(d => drawDrum(d, now));
+  sticks.forEach(s => drawStick(s, now));
+  requestAnimationFrame(draw);
 }
 
-/* ---------- Buttons ---------- */
+/* ---------- Setting the stick colours ---------- */
 function ask(i) {
-  if (!audio) { msg.textContent = "Tap Start camera first."; return; }
   setting = i;
-  sticks[i].color = null;
-  sticks[i].pos = null;
-  msg.textContent = "Hold stick " + (i + 1) + " up and tap its coloured tip on the screen.";
+  $("s0").classList.toggle("on", i === 0);
+  $("s1").classList.toggle("on", i === 1);
+  say("Hold stick " + (i + 1) + " still and tap its coloured tip");
 }
-$("s1").onclick = () => ask(0);
-$("s2").onclick = () => ask(1);
+[0, 1].forEach(i => $("s" + i).onclick = () => ask(i));
+
 $("flip").onclick = () => {
   mirror = !mirror;
   $("flip").textContent = mirror ? "Mirror on" : "Mirror off";
-  sticks.forEach(s => s.pos = null);
+  sticks.forEach(s => { s.pos = null; s.trail = []; });
 };
 
 canvas.onpointerdown = e => {
-  if (setting === null || !area) return;
-  const box = canvas.getBoundingClientRect();
-  const x = (e.clientX - box.left - area.x) / area.w, y = (e.clientY - box.top - area.y) / area.h;
-  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  if (setting === null) return;
   const p = readFrame();
-  const cx = Math.round(x * (p.width - 1)), cy = Math.round(y * (p.height - 1));
-  // pick the most colourful pixel close to the finger
-  let best = null;
-  for (let j = -4; j <= 4; j++) for (let k = -4; k <= 4; k++) {
-    const px = cx + k, py = cy + j;
-    if (px < 0 || py < 0 || px >= p.width || py >= p.height) continue;
-    const i = (py * p.width + px) * 4;
-    const c = hsv(p.data[i], p.data[i + 1], p.data[i + 2]);
-    if (!best || c[1] * c[2] > best[1] * best[2]) best = c;
+  const cx = Math.round(e.clientX / W * p.width), cy = Math.round(e.clientY / H * p.height);
+  // average the bright pixels around the finger
+  let n = 0, hx = 0, hy = 0, sat = 0, val = 0;
+  for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 5; x <= cx + 5; x++) {
+    if (x < 0 || y < 0 || x >= p.width || y >= p.height) continue;
+    const i = (y * p.width + x) * 4;
+    const [h, s, v] = hsv(p.data[i], p.data[i + 1], p.data[i + 2]);
+    if (s < .55 || v < .25 || (h > 8 && h < 45 && s < .75)) continue;   // skip dull and skin
+    n++; sat += s; val += v;
+    hx += Math.cos(h * Math.PI / 180);
+    hy += Math.sin(h * Math.PI / 180);
   }
-  if (!best || best[1] < .45 || best[2] < .25) {
-    msg.textContent = "That colour is too dull. Use bright tape and good light, then tap again.";
-    return;
-  }
-  sticks[setting].color = best;
-  msg.textContent = "Stick " + (setting + 1) + " ready. Swing down onto a drum.";
+  if (n < 5) { say("No bright colour there. Tap the tape itself, in good light."); return; }
+  const hue = (Math.atan2(hy, hx) * 180 / Math.PI + 360) % 360;
+  const other = sticks[1 - setting];
+  if (other.color && hueGap(hue, other.base) < 35) { say("Too similar to the other stick. Use a different colour."); return; }
+  const stick = sticks[setting];
+  Object.assign(stick, { color: [hue, sat / n, val / n], base: hue, ink: "hsl(" + hue + ",95%,55%)", pos: null, trail: [] });
+  const button = $("s" + setting);
+  button.classList.remove("on");
+  button.firstElementChild.style.background = stick.ink;
+  say("Stick " + (setting + 1) + " ready", true);
   setting = null;
 };
 
-// stop the screen from sleeping while you play
+/* ---------- Start ---------- */
 function keepAwake() {
   if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
 }
@@ -317,12 +356,13 @@ $("start").onclick = async () => {
       audio: false
     });
     await video.play();
-    $("start").remove();
+    $("intro").remove();
     keepAwake();
+    draw();
+    nextFrame();
     ask(0);
-    next();
   } catch (e) {
-    msg.textContent = "Could not start the camera: " + e.message;
+    $("intro").querySelector("p").textContent = "Could not start the camera: " + e.message;
   }
 };
 
