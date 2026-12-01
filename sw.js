@@ -1,20 +1,5 @@
-const CACHE = "wavinair-v10";
-
-self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./", "./index.html", "./manifest.json", "./logo.png", "./icon-192.png", "./icon-512.png"])));
-  self.skipWaiting();
-});
-
-self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
-
-// use the saved copy first; otherwise download it and save it
-self.addEventListener("fetch", e => {
-  if (e.request.method !== "GET") return;
-  e.respondWith(caches.open(CACHE).then(async cache => {
-    const saved = await cache.match(e.request);
-    if (saved) return saved;
-    const fresh = await fetch(e.request);
-    if (fresh.ok) cache.put(e.request, fresh.clone());
-    return fresh;
-  }));
-});
+const V="wavinair-v10",F=["./","index.html","manifest.json","logo.png","icon-192.png","icon-512.png"];
+self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>Promise.all(F.map(f=>c.add(f).catch(()=>{})))))});
+self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
+self.addEventListener("fetch",e=>{if(e.request.method!=="GET")return;
+ e.respondWith(fetch(e.request).then(r=>{const c=r.clone();caches.open(V).then(x=>x.put(e.request,c));return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match("index.html"))))});
