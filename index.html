@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Wavinair</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; overflow:hidden; background:#fff; color:#111; font-family:system-ui,-apple-system,Roboto,sans-serif; }
+  body { display:flex; flex-direction:column; height:100dvh; }
+  header { display:flex; align-items:center; gap:10px; padding:10px 16px; border-bottom:1px solid #eee; }
+  header img { width:40px; }
+  h1 { font-size:20px; font-weight:700; letter-spacing:-.3px; }
+  main { flex:1; position:relative; min-height:0; background:#f7f7f8; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  #start { position:absolute; inset:0; margin:auto; width:200px; height:50px; font:600 16px system-ui,sans-serif; background:#111; color:#fff; border:0; border-radius:25px; }
+  #msg { padding:8px 16px; text-align:center; font-size:13px; color:#666; }
+  nav { order:1; display:flex; border-top:1px solid #eee; padding:6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  nav button { flex:1; padding:10px 4px; font:500 14px system-ui,sans-serif; background:none; color:#888; border:0; border-radius:20px; }
+  nav button.on { background:#e6f4fc; color:#0369b8; font-weight:700; }
+  video { position:absolute; width:1px; height:1px; opacity:0; }
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt=""><h1>Wavinair</h1></header>
+<nav>
+  <button data-i="keyboard" class="on">Keyboard</button>
+  <button data-i="drum">Drum</button>
+  <button data-i="guitar">Guitar</button>
+</nav>
+<main>
+  <canvas id="c"></canvas>
+  <button id="start">Start camera</button>
+</main>
+<div id="msg">Tap Start and allow the camera.</div>
+<video id="v" playsinline muted></video>
+
+<script type="module">
+const VER = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+
+const video = document.getElementById("v");
+const canvas = document.getElementById("c");
+const g = canvas.getContext("2d");
+const msg = document.getElementById("msg");
+const startBtn = document.getElementById("start");
+const buttons = [...document.querySelectorAll("nav button")];
+
+const HELP = {
+  keyboard: "Keep the phone still. Touch the piano keys with your index fingers.",
+  drum: "Hit the drums with your index fingers.",
+  guitar: "Touch a chord with one hand, strum across the strings with the other."
+};
+
+let mode = "keyboard", landmarker, audio, master, noise, running = false;
+let particles = [], flashes = {}, previous = {}, chord = "C", lastTime = -1, hands = [];
+
+function setMode(m) {
+  mode = m;
+  previous = {};
+  flashes = {};
+  buttons.forEach(b => b.classList.toggle("on", b.dataset.i === m));
+  if (running) msg.textContent = HELP[m];
+}
+buttons.forEach(b => b.onclick = () => setMode(b.dataset.i));
+
+/* ---------- Sound (made in the browser, no audio files) ---------- */
+function initAudio() {
+  audio = new (window.AudioContext || window.webkitAudioContext)();
+  master = audio.createDynamicsCompressor();
+  master.connect(audio.destination);
+  noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const d = noise.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+}
+
+function envelope(volume, length, when) {
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(volume, when);
+  gain.gain.exponentialRampToValueAtTime(0.001, when + length);
+  gain.connect(master);
+  return gain;
+}
+
+function tone(freq, type, volume, length, endFreq) {
+  const t = audio.currentTime, o = audio.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, t);
+  if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + length);
+  o.connect(envelope(volume, length, t));
+  o.start(t);
+  o.stop(t + length);
+}
+
+function hiss(volume, length, cutoff) {
+  const t = audio.currentTime, s = audio.createBufferSource(), f = audio.createBiquadFilter();
+  s.buffer = noise;
+  f.type = "highpass";
+  f.frequency.value = cutoff;
+  s.connect(f);
+  f.connect(envelope(volume, length, t));
+  s.start(t);
+  s.stop(t + length);
+}
+
+function piano(freq) {
+  tone(freq, "triangle", 0.5, 1.2);
+  tone(freq * 2, "sine", 0.15, 0.7);
+}
+
+// Karplus-Strong: a simple, realistic plucked string
+const cache = {};
+function pluck(freq, delay) {
+  if (!cache[freq]) {
+    const rate = audio.sampleRate, buf = audio.createBuffer(1, rate * 2, rate);
+    const out = buf.getChannelData(0), n = Math.round(rate / freq);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = i < n ? Math.random() * 2 - 1 : 0.498 * (out[i - n] + out[i - n + 1]);
+    }
+    cache[freq] = buf;
+  }
+  const t = audio.currentTime + delay, s = audio.createBufferSource();
+  s.buffer = cache[freq];
+  s.connect(envelope(0.4, 2, t));
+  s.start(t);
+}
+
+const DRUMS = [
+  { name: "Hi-hat", x: .18, y: .45, play: () => hiss(0.4, 0.08, 7000) },
+  { name: "Crash",  x: .82, y: .45, play: () => hiss(0.4, 1.2, 4000) },
+  { name: "Snare",  x: .28, y: .76, play: () => { hiss(0.7, 0.2, 1500); tone(190, "triangle", 0.4, 0.15); } },
+  { name: "Kick",   x: .72, y: .76, play: () => tone(150, "sine", 1, 0.4, 45) },
+  { name: "Tom",    x: .50, y: .36, play: () => tone(220, "sine", 0.8, 0.35, 110) }
+];
+
+const KEYS = [["C",261.63],["D",293.66],["E",329.63],["F",349.23],["G",392.00],["A",440.00],["B",493.88],["C",523.25]];
+
+// string 6 (low) to string 1 (high), in Hz
+const CHORDS = {
+  C:  [130.81,164.81,196.00,261.63,329.63],
+  G:  [98.00,123.47,146.83,196.00,246.94,392.00],
+  Am: [110.00,164.81,220.00,261.63,329.63],
+  F:  [87.31,130.81,174.61,220.00,261.63,349.23]
+};
+
+/* ---------- Camera and hand tracking ---------- */
+startBtn.onclick = async () => {
+  startBtn.disabled = true;
+  try {
+    initAudio();
+    await audio.resume();
+    msg.textContent = "Opening camera...";
+    video.srcObject = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false
+    });
+    await video.play();
+    msg.textContent = "Loading hand tracking (first time takes a few seconds)...";
+    const { HandLandmarker, FilesetResolver } = await import(VER + "/vision_bundle.mjs");
+    const files = await FilesetResolver.forVisionTasks(VER + "/wasm");
+    landmarker = await HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: MODEL, delegate: "GPU" },
+      runningMode: "VIDEO", numHands: 2
+    });
+    running = true;
+    startBtn.remove();
+    msg.textContent = HELP[mode];
+    requestAnimationFrame(loop);
+  } catch (e) {
+    startBtn.disabled = false;
+    msg.textContent = "Could not start: " + e.message + ". Use HTTPS, allow the camera and check internet.";
+  }
+};
+
+/* ---------- Drawing and playing ---------- */
+function burst(x, y, hue) {
+  for (let i = 0; i < 18; i++) {
+    particles.push({ x, y, vx: (Math.random() - .5) * 9, vy: (Math.random() - .5) * 9, life: 1, hue });
+  }
+}
+
+function label(text, x, y, size) {
+  g.fillStyle = "#fff";
+  g.font = "bold " + size + "px system-ui";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, x, y);
+}
+
+function glow(id) {
+  return Math.max(0, 1 - (performance.now() - (flashes[id] || -1e9)) / 300);
+}
+
+const BONES = [[0,1,2,3,4],[0,5,6,7,8],[9,10,11,12],[13,14,15,16],[0,17,18,19,20],[5,9,13,17]];
+
+function drawHand(a, points, color) {
+  const p = points.map(q => ({
+    x: a.x + (1 - q.x) * a.w,
+    y: a.y + q.y * a.h,
+    r: Math.min(8, Math.max(3, 5 - q.z * 30))   // closer = bigger
+  }));
+  g.strokeStyle = color;
+  g.lineWidth = 4;
+  g.lineCap = g.lineJoin = "round";
+  BONES.forEach(f => {
+    g.beginPath();
+    f.forEach(i => g.lineTo(p[i].x, p[i].y));
+    g.stroke();
+  });
+  p.forEach(d => {
+    const ball = g.createRadialGradient(d.x - d.r / 3, d.y - d.r / 3, 1, d.x, d.y, d.r);
+    ball.addColorStop(0, "#e8fbff");
+    ball.addColorStop(1, color);
+    g.fillStyle = ball;
+    g.beginPath();
+    g.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+    g.fill();
+  });
+}
+
+// one 3D frame: front outline, back outline, struts and ball joints (same style as the hands)
+function frame(points, dx, dy, color, step) {
+  const back = points.map(p => [p[0] + dx, p[1] + dy]);
+  const path = (pts, width, stroke) => {
+    g.beginPath();
+    pts.forEach(p => g.lineTo(p[0], p[1]));
+    g.closePath();
+    g.lineWidth = width;
+    g.strokeStyle = stroke;
+    g.stroke();
+  };
+  g.lineJoin = g.lineCap = "round";
+  path(back, 2, color + "88");
+  g.strokeStyle = color + "88";
+  for (let i = 0; i < points.length; i += step) {
+    g.beginPath();
+    g.moveTo(points[i][0], points[i][1]);
+    g.lineTo(back[i][0], back[i][1]);
+    g.stroke();
+  }
+  path(points, 4, color);
+  for (let i = 0; i < points.length; i += step) {
+    const [x, y] = points[i];
+    const ball = g.createRadialGradient(x - 1, y - 1, 1, x, y, 5);
+    ball.addColorStop(0, "#e8fbff");
+    ball.addColorStop(1, color);
+    g.fillStyle = ball;
+    g.beginPath();
+    g.arc(x, y, 5, 0, Math.PI * 2);
+    g.fill();
+  }
+}
+
+const ring = (x, y, rx, ry) => Array.from({ length: 24 }, (_, i) =>
+  [x + rx * Math.cos(i * Math.PI / 12), y + ry * Math.sin(i * Math.PI / 12)]);
+
+const BLACK = [[1, 277.18], [2, 311.13], [4, 369.99], [5, 415.30], [6, 466.16]];  // [position, Hz]
+
+// piano point: u = left to right (0-1), v = far to near (0-1)
+function spot(a, u, v) {
+  const edge = .1 - .08 * v;   // the far side is narrower, so it looks 3D
+  return [a.x + a.w * (edge + u * (1 - 2 * edge)), a.y + a.h * (.58 + .34 * v)];
+}
+
+function shape(points, fill, line) {
+  g.beginPath();
+  points.forEach(p => g.lineTo(p[0], p[1]));
+  g.closePath();
+  g.fillStyle = fill;
+  g.fill();
+  g.lineWidth = 2;
+  g.lineJoin = "round";
+  g.strokeStyle = line;
+  g.stroke();
+}
+
+function playKeyboard(a, tips) {
+  tips.forEach(t => {
+    const v = ((t.y - a.y) / a.h - .58) / .34;
+    const edge = .1 - .08 * v;
+    const u = ((t.x - a.x) / a.w - edge) / (1 - 2 * edge);
+    let key = null;
+    if (v >= 0 && v <= 1 && u >= 0 && u < 1) {
+      const b = BLACK.findIndex(k => v < .6 && Math.abs(u * 8 - k[0]) < .3);
+      key = b >= 0 ? "b" + b : "w" + Math.floor(u * 8);
+    }
+    const old = previous[t.id];
+    if (key && (!old || old.key !== key)) {
+      piano(key[0] === "b" ? BLACK[key.slice(1)][1] : KEYS[key.slice(1)][1]);
+      flashes[key] = performance.now();
+      burst(t.x, t.y, 195);
+    }
+    previous[t.id] = { key };
+  });
+
+  const box = (u1, u2, v, id, drop, top, side) => {
+    const down = glow(id) * 6;
+    const p = [spot(a, u1, 0), spot(a, u2, 0), spot(a, u2, v), spot(a, u1, v)]
+      .map(q => [q[0], q[1] - drop + down]);
+    shape([p[3], p[2], [p[2][0], p[2][1] + 12], [p[3][0], p[3][1] + 12]], side, "#0872c4");
+    shape(p, glow(id) ? "#7fe3f2" : top, "#0872c4");
+  };
+  KEYS.forEach((k, i) => {
+    box(i / 8, (i + 1) / 8, 1, "w" + i, 0, "rgba(255,255,255,.82)", "#0872c4");
+    const [x, y] = spot(a, (i + .5) / 8, .84);
+    g.fillStyle = "#111";
+    g.font = "15px system-ui";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(k[0], x, y);
+  });
+  BLACK.forEach((k, i) => box((k[0] - .3) / 8, (k[0] + .3) / 8, .6, "b" + i, 9, "#13233a", "#06101c"));
+}
+
+function playDrums(a, tips) {
+  const r = Math.min(a.w, a.h) * .13;
+  tips.forEach(t => {
+    const hit = DRUMS.findIndex(d => Math.hypot(t.x - (a.x + d.x * a.w), t.y - (a.y + d.y * a.h)) < r);
+    const old = previous[t.id];
+    if (hit >= 0 && (!old || old.hit !== hit)) {
+      DRUMS[hit].play();
+      flashes["d" + hit] = performance.now();
+      burst(t.x, t.y, 205);
+    }
+    previous[t.id] = { hit };
+  });
+  DRUMS.forEach((d, i) => {
+    const f = glow("d" + i), cymbal = i < 2;
+    const x = a.x + d.x * a.w, y = a.y + d.y * a.h + f * 8;
+    const top = ring(x, y, r, r * .55);
+    if (f) {
+      g.beginPath();
+      top.forEach(p => g.lineTo(p[0], p[1]));
+      g.fillStyle = `rgba(20,184,216,${f * .45})`;
+      g.fill();
+    }
+    frame(top, 0, cymbal ? 6 : r * .7, f ? "#14b8d8" : "#0872c4", 3);
+    g.fillStyle = "#111";
+    g.font = "15px system-ui";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(d.name, x, y);
+  });
+}
+
+function playGuitar(a, tips) {
+  const names = Object.keys(CHORDS);
+  const boxW = a.w * .2, boxH = a.h / names.length;
+  const left = a.x + a.w * .35, right = a.x + a.w * .98;
+  const stringY = i => a.y + a.h * (.28 + i * .1);
+
+  tips.forEach(t => {
+    if (t.x >= a.x && t.x < a.x + boxW) {
+      const n = names[Math.floor((t.y - a.y) / boxH)];
+      if (n) chord = n;
+    }
+    const old = previous[t.id];
+    if (old && t.x > left && t.x < right) {
+      for (let i = 0; i < 6; i++) {
+        const y = stringY(i);
+        if ((old.y < y) !== (t.y < y)) {
+          const notes = CHORDS[chord];
+          // five-string chords skip the lowest string
+          const note = notes[i - (6 - notes.length)];
+          if (note) {
+            pluck(note, 0);
+            flashes["s" + i] = performance.now();
+            burst(t.x, y, 190);
+          }
+        }
+      }
+    }
+    previous[t.id] = { y: t.y };
+  });
+
+  names.forEach((n, i) => {
+    g.fillStyle = n === chord ? "#0872c4" : "#9aa3b2";
+    g.fillRect(a.x + 2, a.y + i * boxH + 2, boxW - 4, boxH - 4);
+    label(n, a.x + boxW / 2, a.y + i * boxH + boxH / 2, 24);
+  });
+  const mid = (stringY(0) + stringY(5)) / 2, cx = (left + right) / 2;
+  const body = Array.from({ length: 36 }, (_, i) => {
+    const t = i * Math.PI / 18, c = Math.cos(t);
+    const waist = 1 - .25 * Math.exp(-((c - .15) ** 2) / .05);   // guitar shape
+    const size = c < 0 ? 1 : .85;
+    return [cx + c * (right - left) / 2, mid + Math.sin(t) * a.h * .38 * waist * size];
+  });
+  frame(body, 10, 14, "#0872c4", 3);
+  frame(ring(cx, mid, a.h * .12, a.h * .12), 5, 7, "#14b8d8", 4);
+
+  for (let i = 0; i < 6; i++) {
+    const f = glow("s" + i), y = stringY(i);
+    g.beginPath();
+    g.moveTo(left, y);
+    g.quadraticCurveTo((left + right) / 2, y + Math.sin(performance.now() / 15) * 14 * f, right, y);
+    g.strokeStyle = f ? "#14b8d8" : "#556";
+    g.lineWidth = 5 - i * .6;
+    g.stroke();
+  }
+}
+
+function loop() {
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+
+  // fit the whole camera picture on screen, mirrored like a selfie
+  const scale = Math.min(W / video.videoWidth, H / video.videoHeight);
+  const a = { w: video.videoWidth * scale, h: video.videoHeight * scale };
+  a.x = (W - a.w) / 2;
+  a.y = (H - a.h) / 2;
+
+  // you see yourself, mirrored like a selfie
+  g.save();
+  g.translate(a.x + a.w, a.y);
+  g.scale(-1, 1);
+  g.drawImage(video, 0, 0, a.w, a.h);
+  g.restore();
+
+  let fresh = [];
+  if (video.currentTime !== lastTime) {
+    lastTime = video.currentTime;
+    const result = landmarker.detectForVideo(video, performance.now());
+    const used = {};
+    hands = result.landmarks.map((points, i) => {
+      let id = result.handedness[i][0].categoryName;
+      if (used[id]) id += "2";
+      used[id] = true;
+      return { id, points };
+    });
+    const tips = hands.map(h => ({
+      id: h.id,
+      x: a.x + (1 - h.points[8].x) * a.w,
+      y: a.y + h.points[8].y * a.h
+    }));
+    // forget hands that left the screen
+    Object.keys(previous).forEach(id => { if (!used[id]) delete previous[id]; });
+    current = tips;
+    fresh = tips;
+  }
+  ({ keyboard: playKeyboard, drum: playDrums, guitar: playGuitar })[mode](a, fresh);
+
+  g.globalAlpha = .6;   // light hand frame over your real hand
+  hands.forEach((h, n) => drawHand(a, h.points, n ? "#14b8d8" : "#0872c4"));
+  g.globalAlpha = 1;
+
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= .03;
+    g.fillStyle = `hsla(${p.hue},90%,48%,${Math.max(0, p.life)})`;
+    g.beginPath();
+    g.arc(p.x, p.y, 6 * Math.max(0, p.life), 0, Math.PI * 2);
+    g.fill();
+  });
+
+  requestAnimationFrame(loop);
+}
+let current = [];
+
+// saves the app on the device so it can open without internet
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
