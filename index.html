@@ -5,38 +5,43 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Wavinair</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#f7f7f5">
+<meta name="theme-color" content="#ffffff">
 <style>
-  :root { --deep:#0a56a8; --aqua:#22c3dd; --paper:#f7f7f5; --ink:#0d2340; }
+  :root { --blue:#0095f6; --paper:#ffffff; --ink:#262626; --grey:#efefef; --line:#dbdbdb; --mute:#737373; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
   html,body { height:100%; overflow:hidden; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,Roboto,sans-serif; user-select:none; }
   #app { position:fixed; left:0; top:0; width:100%; height:100%; height:100dvh; overflow:hidden; transform-origin:0 0; }
   canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
   #more { width:38px; padding:0; font-size:20px; line-height:1; }
-  #menu { position:absolute; top:calc(58px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; flex-direction:column; min-width:200px; padding:6px; border-radius:20px; background:var(--paper); box-shadow:0 6px 22px rgba(0,20,50,.32); z-index:3; }
+  #menu { position:absolute; top:calc(58px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; flex-direction:column; min-width:220px; padding:6px; border-radius:14px; background:var(--paper); box-shadow:0 2px 16px rgba(0,0,0,.28); z-index:3; }
   #menu button { height:44px; padding:0 14px; border-radius:14px; text-align:left; font-size:14px; }
-  #menu button:active { background:#e9eef3; }
-  #menu button.off { color:#6a7890; }
+  #menu button:active { background:var(--grey); }
+  #menu button.off { color:var(--mute); }
+  #menu hr { border:0; border-top:1px solid var(--line); margin:4px 8px; }
   video { position:absolute; width:1px; height:1px; opacity:0; }
   button { font:600 14px system-ui,sans-serif; border:0; cursor:pointer; color:var(--ink); background:none; }
   [hidden] { display:none !important; }
-  nav { position:absolute; top:calc(8px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:4px; padding:4px; border-radius:30px; background:var(--paper); box-shadow:0 4px 18px rgba(0,20,50,.28); white-space:nowrap; }
+  nav { position:absolute; top:calc(8px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:4px; padding:4px; border-radius:30px; background:var(--paper); box-shadow:0 2px 12px rgba(0,0,0,.26); white-space:nowrap; }
   nav button { height:38px; padding:0 10px; border-radius:20px; display:flex; align-items:center; justify-content:center; gap:6px; }
-  nav button.on { background:linear-gradient(120deg,var(--deep),var(--aqua)); color:#fff; }
-  #home { width:44px; padding:0; }
-  #home img { width:36px; }
-  .stick { display:flex; align-items:center; background:#e9eef3; border-radius:20px; }
-  .remove { width:30px; padding:0; font-size:20px; font-weight:400; color:#6a7890; }
+  nav button.on { background:var(--blue); color:#fff; }
+  #home { width:40px; padding:0; }
+  #home svg { width:22px; height:22px; }
+  .stick { display:flex; align-items:center; background:var(--grey); border-radius:20px; }
+  .remove { width:30px; padding:0; font-size:20px; font-weight:400; color:var(--mute); }
+  .remove:disabled { opacity:.35; cursor:default; }
   .dot { width:11px; height:11px; border-radius:50%; border:2px solid currentColor; }
-  #msg { position:absolute; top:calc(62px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:max-content; max-width:90%; padding:8px 15px; border-radius:18px; background:rgba(13,35,64,.82); color:#fff; font-size:13px; text-align:center; pointer-events:none; }
+  #msg { position:absolute; top:calc(62px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:max-content; max-width:90%; padding:8px 15px; border-radius:18px; background:rgba(38,38,38,.92); color:#fff; font-size:13px; text-align:center; pointer-events:none; }
   #msg:empty { display:none; }
   #intro { position:absolute; inset:0; overflow:auto; display:flex; background:var(--paper); text-align:center; z-index:2; }
   #intro div { margin:auto; padding:24px; display:flex; flex-direction:column; align-items:center; gap:12px; }
   #intro img { width:min(230px,60vw,40vh); }
-  #intro h1 { font-size:32px; letter-spacing:-.5px; background:linear-gradient(120deg,var(--deep),var(--aqua)); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  #intro p { color:#5b6a80; font-size:15px; max-width:290px; line-height:1.5; }
-  #start { margin-top:8px; width:260px; padding:15px; border-radius:30px; color:#fff; font-size:16px; background:linear-gradient(120deg,var(--deep),var(--aqua)); }
-  @media (max-width:430px) { nav { gap:0; padding:3px; } nav button { padding:0 5px; font-size:12px; gap:4px; } .remove { width:22px; padding:0; } #home { width:30px; padding:0; } #more { width:28px; font-size:18px; } #home img { width:28px; } }
+  #intro h1 { font-size:30px; letter-spacing:-.5px; color:var(--ink); }
+  .seg { display:flex; padding:3px; border-radius:10px; background:var(--grey); }
+  .seg button { padding:9px 26px; border-radius:8px; color:var(--mute); }
+  .seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.2); }
+  #intro p { color:var(--mute); font-size:15px; max-width:290px; line-height:1.5; }
+  #start { margin-top:8px; width:260px; padding:14px; border-radius:10px; color:#fff; font-size:15px; background:var(--blue); }
+  @media (max-width:430px) { nav { gap:0; padding:3px; } nav button { padding:0 5px; font-size:12px; gap:4px; } .remove { width:22px; padding:0; } #home { width:30px; padding:0; } #more { width:28px; font-size:18px; } #home svg { width:20px; height:20px; } }
 </style>
 </head>
 <body>
@@ -45,20 +50,24 @@
 <canvas id="c"></canvas>
 <div id="msg"></div>
 <nav>
-  <button id="home" aria-label="Home"><img src="logo.png" alt=""></button>
-  <span class="stick"><button id="s0"><span class="dot"></span>Stick 1</button><button class="remove" id="r0" aria-label="Remove stick 1" hidden>&times;</button></span>
-  <span class="stick"><button id="s1"><span class="dot"></span>Stick 2</button><button class="remove" id="r1" aria-label="Remove stick 2" hidden>&times;</button></span>
+  <button id="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
+  <span class="stick"><button id="s0"><span class="dot"></span>Stick 1</button><button class="remove" id="r0" aria-label="Remove stick 1" disabled>&times;</button></span>
+  <span class="stick"><button id="s1"><span class="dot"></span>Stick 2</button><button class="remove" id="r1" aria-label="Remove stick 2" disabled>&times;</button></span>
   <button id="flip">Mirror on</button>
   <button id="more" aria-label="More options">&#8943;</button>
 </nav>
 <div id="menu" hidden>
+  <button id="inst">Instrument: Drums</button>
   <button id="rot">Rotate: Auto</button>
   <button id="cam">Camera: On</button>
+  <hr>
+  <button id="rall">Remove both sticks</button>
 </div>
 <div id="intro"><div>
   <img src="logo.png" alt="">
   <h1>Wavinair</h1>
-  <p>Drums in the air. Use one stick or two, each with a different bright colour at its tip.</p>
+  <p>Drums and piano in the air. Play with one or two sticks, and with your fingers on the piano.</p>
+  <div class="seg"><button id="pd" class="on">Drums</button><button id="pp">Piano</button></div>
   <button id="start">Start playing</button>
 </div></div>
 </div>
@@ -69,7 +78,7 @@ const video = $("v"), canvas = $("c"), g = canvas.getContext("2d"), msg = $("msg
 const small = document.createElement("canvas");
 const sg = small.getContext("2d", { willReadFrequently: true });
 
-let orient = "auto", showVideo = true, playing = false, audio, master, noise, mirror = true, setting = null, W = 0, H = 0, msgTimer;
+let instrument = "drums", orient = "auto", showVideo = true, playing = false, audio, master, noise, mirror = true, setting = null, W = 0, H = 0, msgTimer;
 const sticks = [0, 1].map(() => ({ color: null, ink: "#fff", trail: [], dir: { x: 0, y: -1 } }));
 
 function say(text, hide) {
@@ -241,6 +250,8 @@ function find(stick, data, w, h, now) {
   return tipOf(best, stick.dir);
 }
 
+function targetAt(x, y) { return instrument === "piano" ? keyAt(x, y) : drumAt(x, y); }
+
 function drumAt(x, y) {
   return DRUMS.find(d => ((x - d.x) * W / (R * 1.02)) ** 2 + ((y - d.y) * H / (R * .7)) ** 2 < 1);
 }
@@ -250,7 +261,7 @@ function track(stick, data, w, h, now) {
   const found = find(stick, data, w, h, now);
   if (!found) {
     // the marker goes away quickly when the stick is not in the picture
-    if (stick.pos && now - stick.pos.t > 100) { stick.pos = null; stick.inside = null; stick.trail = []; }
+    if (stick.pos && now - stick.pos.t > 100) { stick.pos = null; stick.inside = null; stick.trail = []; stick.armed = null; stick.rest = undefined; }
     return;
   }
   const last = stick.pos;
@@ -263,9 +274,11 @@ function track(stick, data, w, h, now) {
   stick.vy = (pos.cy - last.cy) / dt;
   const down = (pos.y - last.y) / dt;   // tip: used to hit (+ means moving down)
 
+  if (instrument === "piano") { strikeKey(stick, pos, down, down > .25 && down > Math.abs(pos.x - last.x) / dt * 1.1, now); return; }
+
   let touched = null;
   for (let k = 1; k <= 8 && !touched; k++) {
-    touched = drumAt(last.x + (pos.x - last.x) * k / 8, last.y + (pos.y - last.y) * k / 8);
+    touched = targetAt(last.x + (pos.x - last.x) * k / 8, last.y + (pos.y - last.y) * k / 8);
   }
   stick.hits = stick.hits || {};
   if (touched && touched !== stick.inside && down > .2 && now - (stick.hits[touched.name] || 0) > 90) {
@@ -304,6 +317,7 @@ function onFrame() {
   if (!playing) return;
   const p = readFrame(), now = performance.now();
   sticks.forEach(s => track(s, p.data, p.width, p.height, now));
+  if (instrument === "piano" && handModel) fingerFrame(now);
   if (playing) nextFrame();
 }
 function nextFrame() {
@@ -312,6 +326,244 @@ function nextFrame() {
 }
 
 /* ---------- Drawing (runs at screen speed, so movement looks smooth) ---------- */
+/* ---------- Piano: a flat keyboard seen in perspective ----------
+   v runs 0 (far edge) to 1 (near edge), u runs 0 to 1 left to right. Every row of keys is placed with
+   scale = 1 / distance, and the distance grows in equal steps, which is how a real camera sees a flat keyboard. */
+const WHITE = [0, 2, 4, 5, 7, 9, 11], LETTER = "CDEFGAB", FAR = .8;   // far edge is 80% as wide as the near edge
+const P = { n: 0, w: 0, h: 0, keys: [] };
+const pitch = m => 440 * Math.pow(2, (m - 69) / 12);
+
+function pianoNote(freq, vol) {
+  const t = audio.currentTime, out = audio.createGain(), tone = audio.createBiquadFilter();
+  out.gain.setValueAtTime(.0001, t);
+  out.gain.linearRampToValueAtTime(.5 * vol, t + .004);
+  out.gain.exponentialRampToValueAtTime(.0008, t + 1.7);
+  tone.type = "lowpass";
+  tone.frequency.value = Math.min(9000, freq * 6);
+  tone.connect(out);
+  out.connect(master);
+  [[1, "triangle", 1], [2, "sine", .35], [3, "sine", .12]].forEach(([m, type, amp]) => {
+    const o = audio.createOscillator(), a = audio.createGain();
+    o.type = type;
+    o.frequency.value = freq * m;
+    a.gain.value = amp;
+    o.connect(a);
+    a.connect(tone);
+    o.start(t);
+    o.stop(t + 1.8);
+  });
+}
+
+function buildKeys(n) {
+  const keys = [], blacks = [];
+  for (let i = 0; i < n; i++) {
+    const step = i % 7, oct = 4 + Math.floor(i / 7);
+    keys.push({ name: LETTER[step] + oct, label: LETTER[step] + (step === 0 ? oct : ""), midi: 12 * (oct + 1) + WHITE[step], black: false, u1: i / n, u2: (i + 1) / n, flash: -1e9 });
+  }
+  for (let i = 0; i < n - 1; i++) {
+    const step = i % 7;
+    if (step === 2 || step === 6) continue;   // no black key between E-F or B-C
+    const oct = 4 + Math.floor(i / 7), c = (i + 1) / n, half = .3 / n;
+    blacks.push({ name: LETTER[step] + "#" + oct, label: LETTER[step] + "#", midi: 12 * (oct + 1) + WHITE[step] + 1, black: true, u1: c - half, u2: c + half, flash: -1e9 });
+  }
+  return keys.concat(blacks).map(k => Object.assign(k, { play: v => pianoNote(pitch(k.midi), v) }));
+}
+
+function pianoGeometry() {
+  const n = W > H * 1.15 ? 14 : 8;                       // two octaves when the screen is wide, one when tall
+  if (P.n !== n) { P.n = n; P.keys = buildKeys(n); }
+  const near = Math.min(W * .96, n * 64);                // width of the near edge in pixels
+  const height = Math.max(70, Math.min(H * .3, near / n * 3.2));   // keys about 3 times as long as wide
+  const bottom = H - Math.max(14, H * .06);
+  const A = height / (1 - FAR);                          // screen distance from the horizon to the near edge
+  Object.assign(P, { w: W, h: H, near, height, bottom, A, horizon: bottom - A });
+}
+const depthScale = v => 1 / (1 + (1 / FAR - 1) * (1 - v));
+function pt(u, v) {
+  const s = depthScale(v);
+  return [W / 2 + (u - .5) * P.near * s, P.horizon + P.A * s];
+}
+
+// the key under a screen point (x, y as 0 to 1): the exact inverse of pt()
+function keyAt(nx, ny) {
+  if (P.w !== W || P.h !== H) pianoGeometry();
+  const s = (ny * H - P.horizon) / P.A;
+  if (s < FAR || s > 1) return null;
+  const u = (nx * W - W / 2) / (P.near * s) + .5;
+  const v = 1 - (1 / s - 1) / (1 / FAR - 1);
+  if (u < 0 || u >= 1) return null;
+  return P.keys.find(k => k.black && v <= .6 && u >= k.u1 && u <= k.u2) || P.keys.find(k => !k.black && u >= k.u1 && u < k.u2) || null;
+}
+
+function poly(points, fill, line, width) {
+  g.beginPath();
+  points.forEach(p => g.lineTo(p[0], p[1]));
+  g.closePath();
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (line) { g.strokeStyle = line; g.lineWidth = width; g.lineJoin = "round"; g.stroke(); }
+}
+
+function drawPiano(now) {
+  if (P.w !== W || P.h !== H) pianoGeometry();
+  const press = k => Math.max(0, 1 - (now - k.flash) / 260);
+  const keyW = P.near / P.n;
+  const moved = (p, dy) => [p[0], p[1] + dy];
+  poly([pt(-.012, -.06), pt(1.012, -.06), moved(pt(1.012, 1), 12), moved(pt(-.012, 1), 12)], "rgba(24,24,26,.72)");
+  P.keys.filter(k => !k.black).forEach(k => {
+    const f = press(k), dy = f * 4, gap = .0022;
+    const a = pt(k.u1 + gap, 0), b = pt(k.u2 - gap, 0), c = pt(k.u2 - gap, 1), d = pt(k.u1 + gap, 1);
+    poly([moved(d, dy), moved(c, dy), moved(c, 9 + dy), moved(d, 9 + dy)], "#c4c7cc");
+    poly([moved(a, dy), moved(b, dy), moved(c, dy), moved(d, dy)], f ? "#bfe3fd" : "#fcfcfc", "#b9bcc1", 1);
+    const s = depthScale(.86), [x, y] = pt((k.u1 + k.u2) / 2, .86);
+    g.font = "600 " + Math.max(11, Math.min(22, keyW * .36)) * s + "px system-ui";
+    g.fillStyle = f ? "#0a6cb5" : "#262626";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(k.label, x, y + dy);
+  });
+  P.keys.filter(k => k.black).forEach(k => {
+    const f = press(k), dy = f * 3;
+    const a = pt(k.u1, 0), b = pt(k.u2, 0), c = pt(k.u2, .6), d = pt(k.u1, .6), lip = 8 * depthScale(.6);
+    poly([moved(d, dy), moved(c, dy), moved(c, lip + dy), moved(d, lip + dy)], "#000");
+    poly([moved(a, dy), moved(b, dy), moved(c, dy), moved(d, dy)], f ? "#0a6cb5" : "#1d1d1f");
+    const s = depthScale(.36), [x, y] = pt((k.u1 + k.u2) / 2, .36);
+    g.font = "600 " + Math.max(8, Math.min(13, keyW * .22)) * s + "px system-ui";
+    g.fillStyle = "rgba(255,255,255,.88)";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillText(k.label, x, y + dy);
+  });
+}
+
+/* ---------- Finger tracking (piano only). The hand model is loaded the first time it is needed ---------- */
+const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+const HAND_LIB = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+const TIPS = [4, 8, 12, 16, 20], KNUCKLES = [0, 5, 9, 13, 17];
+let handModel = null, handLoading = false, handList = [], fing = {}, lastVideoTime = -1, stamp = 0;
+
+async function loadHands() {
+  if (handModel || handLoading) return;
+  handLoading = true;
+  say("Loading finger tracking...");
+  try {
+    const { HandLandmarker, FilesetResolver } = await import(HAND_LIB + "/vision_bundle.mjs");
+    const files = await FilesetResolver.forVisionTasks(HAND_LIB + "/wasm");
+    const make = delegate => HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: HAND_MODEL, delegate }, runningMode: "VIDEO", numHands: 2 });
+    try { handModel = await make("GPU"); } catch (e) { handModel = await make("CPU"); }
+    say("Finger tracking ready", true);
+  } catch (e) {
+    say("Finger tracking needs internet the first time. Sticks still work.");
+  }
+  handLoading = false;
+}
+
+// camera picture position (0 to 1) to screen position (0 to 1), the same way the picture is drawn
+function toScreen(nx, ny) {
+  const s = Math.max(W / video.videoWidth, H / video.videoHeight);
+  const dw = video.videoWidth * s, dh = video.videoHeight * s;
+  let x = (W - dw) / 2 + nx * dw;
+  const y = (H - dh) / 2 + ny * dh;
+  if (mirror) x = W - x;
+  return { x: x / W, y: y / H };
+}
+
+// strike detection shared by fingers and sticks: moving down arms it, and it sounds the key under the tip when the tip slows or stops
+function strikeKey(f, pos, speed, arm, now) {
+  f.hits = f.hits || {};
+  f.smooth = f.smooth === undefined ? speed : f.smooth * .5 + speed * .5;   // one slow camera frame must not end a swing
+  const key = keyAt(pos.x, pos.y);
+  if (f.armed) {
+    f.armed.peak = Math.max(f.armed.peak, f.smooth);
+    f.armed.slow = f.smooth < f.armed.peak * .4 ? f.armed.slow + 1 : 0;
+    if (!key) { f.armed = null; return; }                       // went off the keyboard
+    if (f.armed.slow >= 2 || now - f.armed.t > 260) {           // slowed down for two frames, or a slow press
+      if (now - (f.hits[key.name] || 0) > 90) {
+        f.hits[key.name] = now;
+        f.flash = key.flash = now;
+        key.play(Math.min(1, .45 + f.armed.peak * .3));
+      }
+      f.rest = pos.y;
+      f.armed = null;
+    }
+    return;
+  }
+  if (f.rest !== undefined) {                                   // lift a little before the next note
+    f.rest = Math.max(f.rest, pos.y);
+    if (f.rest - pos.y > .025 || speed < -.15) f.rest = undefined; else return;
+  }
+  if (key && arm) f.armed = { peak: f.smooth, slow: 0, t: now };
+}
+
+function fingerFrame(now) {
+  if (video.currentTime === lastVideoTime) return;
+  lastVideoTime = video.currentTime;
+  stamp = Math.max(stamp + 1, Math.round(now));
+  let found;
+  try { found = handModel.detectForVideo(video, stamp); } catch (e) { return; }
+  handList = found.landmarks.map(l => l.map(p => toScreen(p.x, p.y))).sort((a, b) => a[0].x - b[0].x);
+  const seen = {};
+  handList.forEach((pts, hi) => {
+    const palm = KNUCKLES.reduce((sum, i) => sum + pts[i].y, 0) / KNUCKLES.length;
+    TIPS.forEach(t => {
+      const id = hi + ":" + t, f = fing[id] || (fing[id] = { hits: {}, flash: -1e9 });
+      seen[id] = 1;
+      const last = f.pos, fresh = last && now - last.t < 200;
+      const pos = { x: fresh ? last.x + (pts[t].x - last.x) * .75 : pts[t].x, y: fresh ? last.y + (pts[t].y - last.y) * .75 : pts[t].y, t: now, palm };
+      f.pos = pos;
+      if (!fresh) { f.inside = null; f.armed = null; f.rest = undefined; return; }
+      const dt = Math.max(.008, Math.min(.15, (now - last.t) / 1000));
+      const down = (pos.y - last.y) / dt;                     // finger speed downward
+      const rel = down - (palm - last.palm) / dt;             // finger speed compared with the hand
+      const side = Math.abs(pos.x - last.x) / dt;
+      // a finger press: the fingertip moves down faster than the hand, mostly downward (not sliding across)
+      strikeKey(f, pos, Math.max(rel, down * .6), (rel > .32 || down > 1.2) && down > side * 1.1, now);
+    });
+  });
+  Object.keys(fing).forEach(id => { if (!seen[id]) delete fing[id]; });
+}
+
+function drawHands(now) {
+  g.lineCap = "round";
+  handList.forEach((pts, hi) => {
+    g.strokeStyle = "rgba(255,255,255,.8)";
+    g.lineWidth = 2;
+    g.beginPath();
+    BONES.forEach(([a, b]) => { g.moveTo(pts[a].x * W, pts[a].y * H); g.lineTo(pts[b].x * W, pts[b].y * H); });
+    g.stroke();
+    pts.forEach((p, i) => {
+      if (TIPS.includes(i)) return;
+      g.beginPath();
+      g.arc(p.x * W, p.y * H, 2.5, 0, Math.PI * 2);
+      g.fillStyle = "rgba(255,255,255,.85)";
+      g.fill();
+    });
+    TIPS.forEach(t => {
+      const f = fing[hi + ":" + t], lit = f ? Math.max(0, 1 - (now - f.flash) / 200) : 0;
+      g.beginPath();
+      g.arc(pts[t].x * W, pts[t].y * H, 5 + lit * 4, 0, Math.PI * 2);
+      g.fillStyle = lit ? "#0095f6" : "#fff";
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = "#0095f6";
+      g.stroke();
+    });
+  });
+}
+
+function setInstrument(name, quiet) {
+  instrument = name;
+  $("pd").classList.toggle("on", name === "drums");
+  $("pp").classList.toggle("on", name === "piano");
+  $("inst").textContent = "Instrument: " + (name === "piano" ? "Piano" : "Drums");
+  handList = [];
+  fing = {};
+  sticks.forEach(s => { s.inside = null; });
+  if (playing && name === "piano") loadHands();
+  if (playing && !quiet) say(name === "piano" ? "Piano: tap the keys with your fingers or sticks" : "Drums: hit them with your sticks", true);
+  saveOptions();
+}
+
 function oval(x, y, rx, ry, fill, line, width) {
   g.beginPath();
   g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
@@ -376,7 +628,7 @@ function draw() {
   }
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const now = performance.now();
-  layout();
+  if (instrument === "piano") pianoGeometry(); else layout();
   if (showVideo) paint(g, W, H);
   else {
     const bg = g.createLinearGradient(0, 0, W, H);
@@ -385,7 +637,8 @@ function draw() {
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
   }
-  DRUMS.forEach(d => drawDrum(d, now));
+  if (instrument === "piano") { drawPiano(now); drawHands(now); }
+  else DRUMS.forEach(d => drawDrum(d, now));
   sticks.forEach(s => drawStick(s, now));
   requestAnimationFrame(draw);
 }
@@ -411,7 +664,7 @@ function useColour(i, c) {
   Object.assign(stick, { color: c.slice(), base: c[0], ink: "hsl(" + c[0] + ",95%,55%)", pos: null, maybe: null, trail: [], dir: { x: 0, y: -1 } });
   $("s" + i).firstElementChild.style.background = stick.ink;
   $("s" + i).classList.remove("on");
-  $("r" + i).hidden = false;
+  $("r" + i).disabled = false;
 }
 function save() {
   try { localStorage.setItem("wavinair-sticks", JSON.stringify(sticks.map(s => s.color))); } catch (e) {}
@@ -425,7 +678,7 @@ function load() {
   Object.assign(sticks[i], { color: null, pos: null, trail: [] });
   $("s" + i).firstElementChild.style.background = "";
   $("s" + i).classList.remove("on");
-  $("r" + i).hidden = true;
+  $("r" + i).disabled = true;
   if (setting === i) setting = null;
   save();
   say("Stick " + (i + 1) + " removed", true);
@@ -438,7 +691,7 @@ function toApp(e) {
 canvas.onpointerdown = e => {
   const q = toApp(e), x = q.x / W, y = q.y / H;
   if (setting === null) {          // a finger tap on a drum also plays it
-    const d = drumAt(x, y);
+    const d = targetAt(x, y);
     if (d) { d.play(.8); d.flash = performance.now(); }
     return;
   }
@@ -488,10 +741,13 @@ $("start").onclick = async () => {
     await video.play();
     $("intro").hidden = true;
     playing = true;
+    handList = [];
     keepAwake();
+    if (instrument === "piano") loadHands();
     draw();
     nextFrame();
-    if (!sticks[0].color && !sticks[1].color) ask(0);
+    if (instrument === "drums" && !sticks[0].color && !sticks[1].color) ask(0);
+    else if (instrument === "piano") say("Piano: tap the keys with your fingers or sticks", true);
   } catch (e) {
     $("intro").querySelector("p").textContent = "Could not start the camera: " + e.message;
   }
@@ -520,7 +776,7 @@ function applyOrient() {
   sticks.forEach(s => { s.pos = null; s.maybe = null; s.trail = []; });
 }
 function saveOptions() {
-  try { localStorage.setItem("wavinair-options", JSON.stringify({ orient, showVideo, mirror })); } catch (e) {}
+  try { localStorage.setItem("wavinair-options", JSON.stringify({ orient, showVideo, mirror, instrument })); } catch (e) {}
 }
 function showOptions() {
   $("cam").textContent = "Camera: " + (showVideo ? "On" : "Off");
@@ -529,6 +785,10 @@ function showOptions() {
 }
 $("more").onclick = e => { e.stopPropagation(); $("menu").hidden = !$("menu").hidden; };
 document.addEventListener("pointerdown", e => { if (!$("menu").contains(e.target) && e.target !== $("more")) $("menu").hidden = true; });
+$("inst").onclick = () => { setInstrument(instrument === "drums" ? "piano" : "drums"); };
+$("pd").onclick = () => setInstrument("drums", true);
+$("pp").onclick = () => setInstrument("piano", true);
+$("rall").onclick = () => { $("r0").click(); $("r1").click(); say("Both sticks removed", true); };
 $("rot").onclick = () => {
   orient = { auto: "wide", wide: "tall", tall: "auto" }[orient];
   applyOrient();
@@ -543,7 +803,7 @@ $("cam").onclick = () => {
 };
 try {
   const o = JSON.parse(localStorage.getItem("wavinair-options"));
-  if (o) { orient = o.orient || "auto"; showVideo = o.showVideo !== false; mirror = o.mirror !== false; }
+  if (o) { orient = o.orient || "auto"; showVideo = o.showVideo !== false; mirror = o.mirror !== false; instrument = o.instrument === "piano" ? "piano" : "drums"; }
 } catch (e) {}
 showOptions();
 
@@ -553,6 +813,7 @@ addEventListener("resize", applyOrient);
 video.addEventListener("resize", turned);
 load();
 applyOrient();
+setInstrument(instrument, true);
 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
