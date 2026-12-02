@@ -7,66 +7,82 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#ffffff">
 <style>
-  :root { --blue:#0095f6; --paper:#ffffff; --ink:#262626; --grey:#efefef; --line:#dbdbdb; --mute:#737373; }
+  :root { --blue:#0095f6; --paper:#ffffff; --ink:#262626; --grey:#efefef; --line:#dbdbdb; --mute:#737373; --red:#ed4956; }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
-  html,body { height:100%; overflow:hidden; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,Roboto,sans-serif; user-select:none; }
-  #app { position:fixed; left:0; top:0; width:100%; height:100%; height:100dvh; overflow:hidden; transform-origin:0 0; }
+  html,body { height:100%; overflow:hidden; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; user-select:none; }
+  #app { position:fixed; left:0; top:0; width:100%; height:100%; height:100dvh; overflow:hidden; transform-origin:0 0; background:#000; }
   canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
-  #more { width:38px; padding:0; font-size:20px; line-height:1; }
-  #menu { position:absolute; top:calc(58px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; flex-direction:column; min-width:220px; padding:6px; border-radius:14px; background:var(--paper); box-shadow:0 2px 16px rgba(0,0,0,.28); z-index:3; }
-  #menu button { height:44px; padding:0 14px; border-radius:14px; text-align:left; font-size:14px; }
-  #menu button:active { background:var(--grey); }
-  #menu button.off { color:var(--mute); }
-  #menu hr { border:0; border-top:1px solid var(--line); margin:4px 8px; }
   video { position:absolute; width:1px; height:1px; opacity:0; }
   button { font:600 14px system-ui,sans-serif; border:0; cursor:pointer; color:var(--ink); background:none; }
   [hidden] { display:none !important; }
-  nav { position:absolute; top:calc(8px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:4px; padding:4px; border-radius:30px; background:var(--paper); box-shadow:0 2px 12px rgba(0,0,0,.26); white-space:nowrap; }
-  nav button { height:38px; padding:0 10px; border-radius:20px; display:flex; align-items:center; justify-content:center; gap:6px; }
-  nav button.on { background:var(--blue); color:#fff; }
-  #home { width:40px; padding:0; }
-  #home svg { width:22px; height:22px; }
-  .stick { display:flex; align-items:center; background:var(--grey); border-radius:20px; }
-  .remove { width:30px; padding:0; font-size:20px; font-weight:400; color:var(--mute); }
-  .remove:disabled { opacity:.35; cursor:default; }
-  .dot { width:11px; height:11px; border-radius:50%; border:2px solid currentColor; }
-  #msg { position:absolute; top:calc(62px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:max-content; max-width:90%; padding:8px 15px; border-radius:18px; background:rgba(38,38,38,.92); color:#fff; font-size:13px; text-align:center; pointer-events:none; }
+  svg { width:22px; height:22px; display:block; }
+  .top { position:absolute; left:0; right:0; top:calc(8px + env(safe-area-inset-top)); padding:0 10px; display:flex; align-items:center; justify-content:space-between; pointer-events:none; }
+  .top > * { pointer-events:auto; }
+  .round { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.5); color:#fff; }
+  .round:active { background:rgba(0,0,0,.7); }
+  .tabs { display:flex; padding:3px; border-radius:22px; background:rgba(0,0,0,.5); }
+  .tabs button { height:34px; padding:0 18px; border-radius:18px; color:#fff; }
+  .tabs button.on { background:#fff; color:var(--ink); }
+  .chips { position:absolute; left:0; right:0; top:calc(58px + env(safe-area-inset-top)); display:flex; justify-content:center; gap:8px; pointer-events:none; }
+  .chip { pointer-events:auto; display:flex; align-items:center; height:34px; border-radius:18px; background:rgba(255,255,255,.95); box-shadow:0 1px 6px rgba(0,0,0,.3); }
+  .chip button { height:34px; padding:0 12px; display:flex; align-items:center; gap:7px; border-radius:18px; font-size:13px; }
+  .chip button.on { background:var(--blue); color:#fff; }
+  .chip .x { padding:0; width:30px; justify-content:center; font-size:20px; font-weight:400; color:var(--mute); }
+  .dot { width:12px; height:12px; border-radius:50%; border:2px solid var(--mute); }
+  .chip button.on .dot { border-color:#fff; }
+  #msg { position:absolute; top:calc(100px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:max-content; max-width:90%; padding:8px 15px; border-radius:18px; background:rgba(38,38,38,.92); color:#fff; font-size:13px; text-align:center; pointer-events:none; }
   #msg:empty { display:none; }
+  #shade { position:absolute; inset:0; background:rgba(0,0,0,.45); z-index:3; display:flex; align-items:flex-end; justify-content:center; }
+  #sheet { width:min(480px,100%); max-height:92%; overflow:auto; background:var(--paper); border-radius:16px 16px 0 0; padding:8px 0 calc(14px + env(safe-area-inset-bottom)); }
+  #sheet .grab { width:36px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 6px; }
+  #sheet h2 { font-size:16px; text-align:center; padding:8px 0 10px; border-bottom:1px solid var(--line); }
+  .row { width:100%; height:54px; padding:0 18px; display:flex; align-items:center; justify-content:space-between; font-weight:500; font-size:15px; text-align:left; }
+  .row:active { background:var(--grey); }
+  .row em { font-style:normal; color:var(--mute); font-weight:400; }
+  .row.red { color:var(--red); font-weight:600; justify-content:center; border-top:1px solid var(--line); }
+  .sw { width:46px; height:28px; border-radius:14px; background:var(--line); position:relative; transition:background .15s; }
+  .sw::after { content:""; position:absolute; left:2px; top:2px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .15s; }
+  .row.on .sw { background:var(--blue); }
+  .row.on .sw::after { transform:translateX(18px); }
   #intro { position:absolute; inset:0; overflow:auto; display:flex; background:var(--paper); text-align:center; z-index:2; }
   #intro div { margin:auto; padding:24px; display:flex; flex-direction:column; align-items:center; gap:12px; }
-  #intro img { width:min(230px,60vw,40vh); }
-  #intro h1 { font-size:30px; letter-spacing:-.5px; color:var(--ink); }
+  #intro img { width:min(200px,55vw,34vh); }
+  #intro h1 { font-size:30px; letter-spacing:-.5px; }
   .seg { display:flex; padding:3px; border-radius:10px; background:var(--grey); }
-  .seg button { padding:9px 26px; border-radius:8px; color:var(--mute); }
+  .seg button { padding:9px 28px; border-radius:8px; color:var(--mute); }
   .seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.2); }
   #intro p { color:var(--mute); font-size:15px; max-width:290px; line-height:1.5; }
-  #start { margin-top:8px; width:260px; padding:14px; border-radius:10px; color:#fff; font-size:15px; background:var(--blue); }
-  @media (max-width:430px) { nav { gap:0; padding:3px; } nav button { padding:0 5px; font-size:12px; gap:4px; } .remove { width:22px; padding:0; } #home { width:30px; padding:0; } #more { width:28px; font-size:18px; } #home svg { width:20px; height:20px; } }
+  #start { margin-top:8px; width:min(300px,80vw); padding:13px; border-radius:10px; color:#fff; font-size:15px; background:var(--blue); }
+  #start:active { background:#1877f2; }
 </style>
 </head>
 <body>
 <video id="v" playsinline muted></video>
 <div id="app">
 <canvas id="c"></canvas>
-<div id="msg"></div>
-<nav>
-  <button id="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
-  <span class="stick"><button id="s0"><span class="dot"></span>Stick 1</button><button class="remove" id="r0" aria-label="Remove stick 1" disabled>&times;</button></span>
-  <span class="stick"><button id="s1"><span class="dot"></span>Stick 2</button><button class="remove" id="r1" aria-label="Remove stick 2" disabled>&times;</button></span>
-  <button id="flip">Mirror on</button>
-  <button id="more" aria-label="More options">&#8943;</button>
-</nav>
-<div id="menu" hidden>
-  <button id="inst">Instrument: Drums</button>
-  <button id="rot">Rotate: Auto</button>
-  <button id="cam">Camera: On</button>
-  <hr>
-  <button id="rall">Remove both sticks</button>
+<div class="top">
+  <button class="round" id="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
+  <div class="tabs"><button id="tabd" class="on">Drums</button><button id="tabp">Piano</button></div>
+  <button class="round" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button>
 </div>
+<div class="chips">
+  <span class="chip"><button id="s0"><span class="dot"></span><b>Add stick</b></button><button class="x" id="r0" aria-label="Remove stick 1" hidden>&times;</button></span>
+  <span class="chip"><button id="s1"><span class="dot"></span><b>Add stick</b></button><button class="x" id="r1" aria-label="Remove stick 2" hidden>&times;</button></span>
+</div>
+<div id="msg"></div>
+<div id="shade" hidden><div id="sheet">
+  <div class="grab"></div>
+  <h2>Settings</h2>
+  <button class="row on" id="hand"><span>Hand tracking</span><i class="sw"></i></button>
+  <button class="row on" id="cam"><span>Show camera</span><i class="sw"></i></button>
+  <button class="row on" id="flip"><span>Mirror</span><i class="sw"></i></button>
+  <button class="row" id="rot"><span>Rotate screen</span><em id="rotv">Auto</em></button>
+  <button class="row red" id="rall">Remove both sticks</button>
+</div></div>
 <div id="intro"><div>
   <img src="logo.png" alt="">
   <h1>Wavinair</h1>
-  <p>Drums and piano in the air. Play with one or two sticks, and with your fingers on the piano.</p>
+  <p>Drums and piano in the air. Use your hands or one or two sticks.</p>
   <div class="seg"><button id="pd" class="on">Drums</button><button id="pp">Piano</button></div>
   <button id="start">Start playing</button>
 </div></div>
@@ -74,11 +90,11 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const video = $("v"), canvas = $("c"), g = canvas.getContext("2d"), msg = $("msg");
+const video = $("v"), canvas = $("c"), g = canvas.getContext("2d", { alpha: false, desynchronized: true }), msg = $("msg");
 const small = document.createElement("canvas");
 const sg = small.getContext("2d", { willReadFrequently: true });
 
-let instrument = "drums", orient = "auto", showVideo = true, playing = false, audio, master, noise, mirror = true, setting = null, W = 0, H = 0, msgTimer;
+let handsOn = true, instrument = "drums", orient = "auto", showVideo = true, playing = false, audio, master, noise, mirror = true, setting = null, W = 0, H = 0, msgTimer;
 const sticks = [0, 1].map(() => ({ color: null, ink: "#fff", trail: [], dir: { x: 0, y: -1 } }));
 
 function say(text, hide) {
@@ -169,11 +185,13 @@ function matches(data, i, c, loose) {
   return hueGap(hsv(r, gr, b)[0], c[0]) < (loose ? 21 : 16);
 }
 
+let seenBuf = new Uint8Array(0);
 // all patches of one colour inside a box
 function patches(data, w, h, c, x0, y0, x1, y1, loose) {
   x0 = Math.max(0, x0 | 0); y0 = Math.max(0, y0 | 0);
   x1 = Math.min(w, Math.ceil(x1)); y1 = Math.min(h, Math.ceil(y1));
-  const seen = new Uint8Array(w * h), found = [];
+  if (seenBuf.length !== w * h) seenBuf = new Uint8Array(w * h); else seenBuf.fill(0);
+  const seen = seenBuf, found = [];
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
     const start = y * w + x;
     if (seen[start]) continue;
@@ -276,19 +294,23 @@ function track(stick, data, w, h, now) {
 
   if (instrument === "piano") { strikeKey(stick, pos, down, down > .25 && down > Math.abs(pos.x - last.x) / dt * 1.1, now); return; }
 
+  strikeDrum(stick, last, pos, down, now, .2);
+}
+
+function strikeDrum(stick, last, pos, down, now, thr) {
   let touched = null;
   for (let k = 1; k <= 8 && !touched; k++) {
     touched = targetAt(last.x + (pos.x - last.x) * k / 8, last.y + (pos.y - last.y) * k / 8);
   }
   stick.hits = stick.hits || {};
-  if (touched && touched !== stick.inside && down > .2 && now - (stick.hits[touched.name] || 0) > 90) {
+  if (touched && touched !== stick.inside && down > thr && now - (stick.hits[touched.name] || 0) > 90) {
     stick.hits[touched.name] = now;
     stick.inside = touched;
     stick.low = pos.y;
     touched.play(Math.min(1, .45 + down * .25));
     touched.flash = now;
   }
-  // ready for the next hit after leaving the drum or lifting the tip a little (small shakes do not count)
+  // ready for the next hit after leaving the drum or lifting the tip a little
   stick.low = Math.max(stick.low || 0, pos.y);
   if (!touched || stick.low - pos.y > .035) { stick.inside = null; stick.low = pos.y; }
 }
@@ -305,7 +327,7 @@ function paint(ctx, w, h) {
 }
 
 function readFrame() {
-  const k = 360 / Math.max(W, H);
+  const k = 256 / Math.max(W, H);
   const w = Math.round(W * k), h = Math.round(H * k);
   if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
   paint(sg, w, h);
@@ -315,9 +337,12 @@ function readFrame() {
 // tracking runs once per camera frame
 function onFrame() {
   if (!playing) return;
-  const p = readFrame(), now = performance.now();
-  sticks.forEach(s => track(s, p.data, p.width, p.height, now));
-  if (instrument === "piano" && handModel) fingerFrame(now);
+  const now = performance.now();
+  if (sticks[0].color || sticks[1].color) {
+    const p = readFrame();
+    sticks.forEach(s => track(s, p.data, p.width, p.height, now));
+  }
+  fingerFrame(now);
   if (playing) nextFrame();
 }
 function nextFrame() {
@@ -445,15 +470,15 @@ let handModel = null, handLoading = false, handList = [], fing = {}, lastVideoTi
 async function loadHands() {
   if (handModel || handLoading) return;
   handLoading = true;
-  say("Loading finger tracking...");
+  say("Loading hand tracking...");
   try {
     const { HandLandmarker, FilesetResolver } = await import(HAND_LIB + "/vision_bundle.mjs");
     const files = await FilesetResolver.forVisionTasks(HAND_LIB + "/wasm");
     const make = delegate => HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: HAND_MODEL, delegate }, runningMode: "VIDEO", numHands: 2 });
     try { handModel = await make("GPU"); } catch (e) { handModel = await make("CPU"); }
-    say("Finger tracking ready", true);
+    say("Hand tracking ready", true);
   } catch (e) {
-    say("Finger tracking needs internet the first time. Sticks still work.");
+    say("Hand tracking needs internet the first time. Sticks still work.");
   }
   handLoading = false;
 }
@@ -495,17 +520,23 @@ function strikeKey(f, pos, speed, arm, now) {
   if (key && arm) f.armed = { peak: f.smooth, slow: 0, t: now };
 }
 
+let handCost = 0, handSkip = false;
 function fingerFrame(now) {
+  const useHands = handsOn && handModel && (instrument === "piano" || !(sticks[0].color || sticks[1].color));
+  if (!useHands) { if (handList.length) { handList = []; fing = {}; } return; }
   if (video.currentTime === lastVideoTime) return;
   lastVideoTime = video.currentTime;
+  if (handCost > 22) { handSkip = !handSkip; if (handSkip) return; }   // slow phone: every other frame
   stamp = Math.max(stamp + 1, Math.round(now));
   let found;
+  const t0 = performance.now();
   try { found = handModel.detectForVideo(video, stamp); } catch (e) { return; }
+  handCost = handCost * .7 + (performance.now() - t0) * .3;
   handList = found.landmarks.map(l => l.map(p => toScreen(p.x, p.y))).sort((a, b) => a[0].x - b[0].x);
   const seen = {};
   handList.forEach((pts, hi) => {
     const palm = KNUCKLES.reduce((sum, i) => sum + pts[i].y, 0) / KNUCKLES.length;
-    TIPS.forEach(t => {
+    (instrument === "piano" ? TIPS : [8]).forEach(t => {
       const id = hi + ":" + t, f = fing[id] || (fing[id] = { hits: {}, flash: -1e9 });
       seen[id] = 1;
       const last = f.pos, fresh = last && now - last.t < 200;
@@ -514,6 +545,7 @@ function fingerFrame(now) {
       if (!fresh) { f.inside = null; f.armed = null; f.rest = undefined; return; }
       const dt = Math.max(.008, Math.min(.15, (now - last.t) / 1000));
       const down = (pos.y - last.y) / dt;                     // finger speed downward
+      if (instrument !== "piano") { strikeDrum(f, last, pos, down, now, .6); return; }
       const rel = down - (palm - last.palm) / dt;             // finger speed compared with the hand
       const side = Math.abs(pos.x - last.x) / dt;
       // a finger press: the fingertip moves down faster than the hand, mostly downward (not sliding across)
@@ -553,14 +585,12 @@ function drawHands(now) {
 
 function setInstrument(name, quiet) {
   instrument = name;
-  $("pd").classList.toggle("on", name === "drums");
-  $("pp").classList.toggle("on", name === "piano");
-  $("inst").textContent = "Instrument: " + (name === "piano" ? "Piano" : "Drums");
+  [["pd", "drums"], ["pp", "piano"], ["tabd", "drums"], ["tabp", "piano"]].forEach(([id, n]) => $(id).classList.toggle("on", name === n));
   handList = [];
   fing = {};
   sticks.forEach(s => { s.inside = null; });
-  if (playing && name === "piano") loadHands();
-  if (playing && !quiet) say(name === "piano" ? "Piano: tap the keys with your fingers or sticks" : "Drums: hit them with your sticks", true);
+  if (playing && handsOn) loadHands();
+  if (playing && !quiet) say(name === "piano" ? "Piano: tap the keys with your fingers or sticks" : "Drums: hit them with a finger or a stick", true);
   saveOptions();
 }
 
@@ -619,7 +649,7 @@ function drawStick(s, now) {
 
 function draw() {
   if (!playing) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
   W = canvas.clientWidth;
   H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
@@ -637,8 +667,9 @@ function draw() {
     g.fillStyle = bg;
     g.fillRect(0, 0, W, H);
   }
-  if (instrument === "piano") { drawPiano(now); drawHands(now); }
+  if (instrument === "piano") drawPiano(now);
   else DRUMS.forEach(d => drawDrum(d, now));
+  if (handList.length) drawHands(now);
   sticks.forEach(s => drawStick(s, now));
   requestAnimationFrame(draw);
 }
@@ -652,19 +683,15 @@ function ask(i) {
 }
 [0, 1].forEach(i => $("s" + i).onclick = () => ask(i));
 
-$("flip").onclick = () => {
-  mirror = !mirror;
-  showOptions();
-  saveOptions();
-  sticks.forEach(s => { s.pos = null; s.trail = []; });
-};
-
 function useColour(i, c) {
   const stick = sticks[i];
   Object.assign(stick, { color: c.slice(), base: c[0], ink: "hsl(" + c[0] + ",95%,55%)", pos: null, maybe: null, trail: [], dir: { x: 0, y: -1 } });
-  $("s" + i).firstElementChild.style.background = stick.ink;
-  $("s" + i).classList.remove("on");
-  $("r" + i).disabled = false;
+  const b = $("s" + i);
+  b.firstElementChild.style.background = stick.ink;
+  b.firstElementChild.style.borderColor = stick.ink;
+  b.querySelector("b").textContent = "Stick " + (i + 1);
+  b.classList.remove("on");
+  $("r" + i).hidden = false;
 }
 function save() {
   try { localStorage.setItem("wavinair-sticks", JSON.stringify(sticks.map(s => s.color))); } catch (e) {}
@@ -675,10 +702,13 @@ function load() {
   } catch (e) {}
 }
 [0, 1].forEach(i => $("r" + i).onclick = () => {
-  Object.assign(sticks[i], { color: null, pos: null, trail: [] });
-  $("s" + i).firstElementChild.style.background = "";
-  $("s" + i).classList.remove("on");
-  $("r" + i).disabled = true;
+  Object.assign(sticks[i], { color: null, pos: null, trail: [], shown: null });
+  const b = $("s" + i);
+  b.firstElementChild.style.background = "";
+  b.firstElementChild.style.borderColor = "";
+  b.querySelector("b").textContent = "Add stick";
+  b.classList.remove("on");
+  $("r" + i).hidden = true;
   if (setting === i) setting = null;
   save();
   say("Stick " + (i + 1) + " removed", true);
@@ -735,7 +765,7 @@ $("start").onclick = async () => {
     if (!audio) initAudio();
     await audio.resume();
     video.srcObject = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60 } },
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60, min: 24 } },
       audio: false
     });
     await video.play();
@@ -743,11 +773,10 @@ $("start").onclick = async () => {
     playing = true;
     handList = [];
     keepAwake();
-    if (instrument === "piano") loadHands();
+    if (handsOn) loadHands();
     draw();
     nextFrame();
-    if (instrument === "drums" && !sticks[0].color && !sticks[1].color) ask(0);
-    else if (instrument === "piano") say("Piano: tap the keys with your fingers or sticks", true);
+    say(instrument === "piano" ? "Piano: tap the keys with your fingers or sticks" : "Drums: hit them with a finger, or tap Add stick", true);
   } catch (e) {
     $("intro").querySelector("p").textContent = "Could not start the camera: " + e.message;
   }
@@ -760,6 +789,8 @@ $("home").onclick = () => {
   if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
   video.srcObject = null;
   sticks.forEach(s => { s.pos = null; s.trail = []; });
+  handList = []; fing = {};
+  $("shade").hidden = true;
   $("intro").hidden = false;
 };
 
@@ -772,23 +803,29 @@ function applyOrient() {
   } else {
     Object.assign(app.style, { width: "", height: "", transform: "" });
   }
-  $("rot").textContent = "Rotate: " + { auto: "Auto", wide: "Wide", tall: "Tall" }[orient];
+  $("rotv").textContent = { auto: "Auto", wide: "Wide", tall: "Tall" }[orient];
   sticks.forEach(s => { s.pos = null; s.maybe = null; s.trail = []; });
 }
 function saveOptions() {
-  try { localStorage.setItem("wavinair-options", JSON.stringify({ orient, showVideo, mirror, instrument })); } catch (e) {}
+  try { localStorage.setItem("wavinair-options", JSON.stringify({ orient, showVideo, mirror, instrument, handsOn })); } catch (e) {}
 }
 function showOptions() {
-  $("cam").textContent = "Camera: " + (showVideo ? "On" : "Off");
-  $("cam").classList.toggle("off", !showVideo);
-  $("flip").textContent = "Mirror " + (mirror ? "on" : "off");
+  $("cam").classList.toggle("on", showVideo);
+  $("flip").classList.toggle("on", mirror);
+  $("hand").classList.toggle("on", handsOn);
 }
-$("more").onclick = e => { e.stopPropagation(); $("menu").hidden = !$("menu").hidden; };
-document.addEventListener("pointerdown", e => { if (!$("menu").contains(e.target) && e.target !== $("more")) $("menu").hidden = true; });
-$("inst").onclick = () => { setInstrument(instrument === "drums" ? "piano" : "drums"); };
+$("gear").onclick = () => { $("shade").hidden = false; };
+$("shade").onclick = e => { if (e.target === $("shade")) $("shade").hidden = true; };
+$("tabd").onclick = () => setInstrument("drums");
+$("tabp").onclick = () => setInstrument("piano");
+$("hand").onclick = () => {
+  handsOn = !handsOn;
+  showOptions(); saveOptions();
+  if (handsOn && playing) loadHands(); else { handList = []; fing = {}; }
+};
 $("pd").onclick = () => setInstrument("drums", true);
 $("pp").onclick = () => setInstrument("piano", true);
-$("rall").onclick = () => { $("r0").click(); $("r1").click(); say("Both sticks removed", true); };
+$("rall").onclick = () => { $("r0").click(); $("r1").click(); $("shade").hidden = true; say("Both sticks removed", true); };
 $("rot").onclick = () => {
   orient = { auto: "wide", wide: "tall", tall: "auto" }[orient];
   applyOrient();
@@ -799,11 +836,11 @@ $("cam").onclick = () => {
   showVideo = !showVideo;
   showOptions();
   saveOptions();
-  say(showVideo ? "Camera picture on" : "Camera picture hidden. It still tracks your sticks.", true);
+  say(showVideo ? "Camera picture on" : "Camera hidden. Tracking still works.", true);
 };
 try {
   const o = JSON.parse(localStorage.getItem("wavinair-options"));
-  if (o) { orient = o.orient || "auto"; showVideo = o.showVideo !== false; mirror = o.mirror !== false; instrument = o.instrument === "piano" ? "piano" : "drums"; }
+  if (o) { orient = o.orient || "auto"; showVideo = o.showVideo !== false; mirror = o.mirror !== false; instrument = o.instrument === "piano" ? "piano" : "drums"; handsOn = o.handsOn !== false; }
 } catch (e) {}
 showOptions();
 
