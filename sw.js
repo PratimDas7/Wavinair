@@ -1,4 +1,4 @@
-const CACHE = "wavinair-v16";
+const CACHE = "wavinair-v17";
 const FILES = ["./", "./index.html", "./manifest.json", "./logo.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", e => {

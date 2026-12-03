@@ -90,7 +90,7 @@
 
 <script>
 const $ = id => document.getElementById(id);
-const video = $("v"), canvas = $("c"), g = canvas.getContext("2d", { alpha: false, desynchronized: true }), msg = $("msg");
+const video = $("v"), canvas = $("c"), g = canvas.getContext("2d", { alpha: false }), msg = $("msg");
 const small = document.createElement("canvas");
 const sg = small.getContext("2d", { willReadFrequently: true });
 
@@ -254,17 +254,22 @@ function find(stick, data, w, h, now) {
     const gx = last.cx + stick.vx * dt, gy = last.cy + stick.vy * dt;
     const r = Math.min(.4, .12 + Math.hypot(stick.vx, stick.vy) * dt);
     const score = p => Math.min(p.n, 300) / (1 + 20 * Math.hypot(p.cx / w - gx, p.cy / h - gy));
+    const need = Math.max(4, (stick.size || 0) * .18);          // a tiny speck is noise, not the stick
     for (const loose of [false, true]) {
-      const near = patches(data, w, h, stick.color, (gx - r) * w, (gy - r) * h, (gx + r) * w, (gy + r) * h, loose);
+      const near = patches(data, w, h, stick.color, (gx - r) * w, (gy - r) * h, (gx + r) * w, (gy + r) * h, loose).filter(p => p.n >= need);
       if (near.length) return tipOf(near.sort((p, q) => score(q) - score(p))[0], stick.dir);
     }
     return null;
   }
   // lost: take the biggest patch, and only after seeing it twice (stops random jumps)
-  const best = patches(data, w, h, stick.color, 0, 0, w, h, false).filter(p => p.n >= 5).sort((p, q) => q.n - p.n)[0];
+  if (stick.skip) { stick.skip = false; return null; }          // the full search is the slow one: every other frame
+  stick.skip = true;
+  const best = patches(data, w, h, stick.color, 0, 0, w, h, false).filter(p => p.n >= 10).sort((p, q) => q.n - p.n)[0];
   const before = stick.maybe;
-  stick.maybe = best ? { x: best.cx / w, y: best.cy / h, t: now } : null;
-  if (!best || !before || now - before.t > 150 || Math.hypot(stick.maybe.x - before.x, stick.maybe.y - before.y) > .25) return null;
+  stick.maybe = best ? { x: best.cx / w, y: best.cy / h, t: now, k: before && now - before.t < 160 && Math.hypot(best.cx / w - before.x, best.cy / h - before.y) < .08 ? before.k + 1 : 1 } : null;
+  if (!best || stick.maybe.k < 3) return null;                  // seen in three frames in the same place
+  stick.maybe = null;
+  stick.size = best.n;
   return tipOf(best, stick.dir);
 }
 
@@ -279,11 +284,18 @@ function track(stick, data, w, h, now) {
   const found = find(stick, data, w, h, now);
   if (!found) {
     // the marker goes away quickly when the stick is not in the picture
-    if (stick.pos && now - stick.pos.t > 100) { stick.pos = null; stick.inside = null; stick.trail = []; stick.armed = null; stick.rest = undefined; }
+    if (stick.pos && now - stick.pos.t > 90) { stick.size = 0; stick.shown = null; stick.pos = null; stick.inside = null; stick.trail = []; stick.armed = null; stick.rest = undefined; }
     return;
   }
   const last = stick.pos;
+  stick.size = stick.size ? stick.size * .8 + found.n * .2 : found.n;
   const pos = { x: found.x, y: found.y, cx: found.cx, cy: found.cy, t: now };
+  if (last && now - last.t < 150) {
+    // light smoothing when nearly still (kills jitter), none when moving (no lag, no overshoot)
+    const a = Math.min(1, .45 + Math.hypot(pos.x - last.x, pos.y - last.y) * 40);
+    pos.x = last.x + (pos.x - last.x) * a;
+    pos.y = last.y + (pos.y - last.y) * a;
+  }
   stick.pos = pos;
   stick.trail = stick.trail.filter(p => now - p.t < 140).concat(pos);
   if (!last || now - last.t > 200) { stick.vx = stick.vy = 0; return; }
@@ -318,6 +330,7 @@ function strikeDrum(stick, last, pos, down, now, thr) {
 /* ---------- Camera picture ---------- */
 // draws the camera so that it fills the whole screen
 function paint(ctx, w, h) {
+  if (!video.videoWidth) return;
   const s = Math.max(w / video.videoWidth, h / video.videoHeight);
   const vw = video.videoWidth * s, vh = video.videoHeight * s;
   ctx.save();
@@ -326,8 +339,8 @@ function paint(ctx, w, h) {
   ctx.restore();
 }
 
-function readFrame() {
-  const k = 256 / Math.max(W, H);
+function readFrame(size) {
+  const k = (size || 320) / Math.max(W, H);
   const w = Math.round(W * k), h = Math.round(H * k);
   if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
   paint(sg, w, h);
@@ -397,9 +410,9 @@ function buildKeys(n) {
 function pianoGeometry() {
   const n = W > H * 1.15 ? 14 : 8;                       // two octaves when the screen is wide, one when tall
   if (P.n !== n) { P.n = n; P.keys = buildKeys(n); }
-  const near = Math.min(W * .96, n * 64);                // width of the near edge in pixels
-  const height = Math.max(70, Math.min(H * .3, near / n * 3.2));   // keys about 3 times as long as wide
-  const bottom = H - Math.max(14, H * .06);
+  const near = Math.min(W * .98, n * 84);                // width of the near edge in pixels
+  const height = Math.max(80, Math.min(H * .4, near / n * 3.4));   // keys about 3.4 times as long as wide
+  const bottom = Math.min(H - 14, H * .9);
   const A = height / (1 - FAR);                          // screen distance from the horizon to the near edge
   Object.assign(P, { w: W, h: H, near, height, bottom, A, horizon: bottom - A });
 }
@@ -475,7 +488,8 @@ async function loadHands() {
     const { HandLandmarker, FilesetResolver } = await import(HAND_LIB + "/vision_bundle.mjs");
     const files = await FilesetResolver.forVisionTasks(HAND_LIB + "/wasm");
     const make = delegate => HandLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: HAND_MODEL, delegate }, runningMode: "VIDEO", numHands: 2 });
-    try { handModel = await make("GPU"); } catch (e) { handModel = await make("CPU"); }
+    handMake = make;
+    try { handModel = await make("GPU"); } catch (e) { handModel = await make("CPU"); handMake = null; }
     say("Hand tracking ready", true);
   } catch (e) {
     say("Hand tracking needs internet the first time. Sticks still work.");
@@ -500,9 +514,9 @@ function strikeKey(f, pos, speed, arm, now) {
   const key = keyAt(pos.x, pos.y);
   if (f.armed) {
     f.armed.peak = Math.max(f.armed.peak, f.smooth);
-    f.armed.slow = f.smooth < f.armed.peak * .4 ? f.armed.slow + 1 : 0;
+    f.armed.slow = f.smooth < f.armed.peak * .5 ? f.armed.slow + 1 : 0;
     if (!key) { f.armed = null; return; }                       // went off the keyboard
-    if (f.armed.slow >= 2 || now - f.armed.t > 260) {           // slowed down for two frames, or a slow press
+    if (f.armed.slow >= 2 || now - f.armed.t > 200) {           // slowed down for two frames, or a slow press
       if (now - (f.hits[key.name] || 0) > 90) {
         f.hits[key.name] = now;
         f.flash = key.flash = now;
@@ -520,17 +534,21 @@ function strikeKey(f, pos, speed, arm, now) {
   if (key && arm) f.armed = { peak: f.smooth, slow: 0, t: now };
 }
 
-let handCost = 0, handSkip = false;
+let handCost = 0, handLast = 0, handErrors = 0, handMake = null;
 function fingerFrame(now) {
   const useHands = handsOn && handModel && (instrument === "piano" || !(sticks[0].color || sticks[1].color));
   if (!useHands) { if (handList.length) { handList = []; fing = {}; } return; }
   if (video.currentTime === lastVideoTime) return;
   lastVideoTime = video.currentTime;
-  if (handCost > 22) { handSkip = !handSkip; if (handSkip) return; }   // slow phone: every other frame
+  if (now - handLast < Math.max(33, handCost * 1.6)) { lastVideoTime = -1; return; }   // never more than about 30 a second, and slower if the phone is slow
+  handLast = now;
   stamp = Math.max(stamp + 1, Math.round(now));
   let found;
   const t0 = performance.now();
-  try { found = handModel.detectForVideo(video, stamp); } catch (e) { return; }
+  try { found = handModel.detectForVideo(video, stamp); } catch (e) {
+    if (++handErrors === 4 && handMake) { const m = handMake; handMake = null; m("CPU").then(h => { handModel = h; }).catch(() => {}); }
+    return;
+  }
   handCost = handCost * .7 + (performance.now() - t0) * .3;
   handList = found.landmarks.map(l => l.map(p => toScreen(p.x, p.y))).sort((a, b) => a[0].x - b[0].x);
   const seen = {};
@@ -549,7 +567,7 @@ function fingerFrame(now) {
       const rel = down - (palm - last.palm) / dt;             // finger speed compared with the hand
       const side = Math.abs(pos.x - last.x) / dt;
       // a finger press: the fingertip moves down faster than the hand, mostly downward (not sliding across)
-      strikeKey(f, pos, Math.max(rel, down * .6), (rel > .32 || down > 1.2) && down > side * 1.1, now);
+      strikeKey(f, pos, Math.max(rel, down * .6), (rel > .2 || down > .75) && down > side * .9, now);
     });
   });
   Object.keys(fing).forEach(id => { if (!seen[id]) delete fing[id]; });
@@ -626,11 +644,8 @@ function drawDrum(d, now) {
 }
 
 function drawStick(s, now) {
-  if (!s.pos) { s.shown = null; return; }
-  const ahead = Math.min(.035, (now - s.pos.t) / 1000);
-  const goal = { x: (s.pos.x + (s.vx || 0) * ahead) * W, y: (s.pos.y + (s.vy || 0) * ahead) * H };
-  if (!s.shown) s.shown = goal;
-  s.shown = { x: s.shown.x + (goal.x - s.shown.x) * .75, y: s.shown.y + (goal.y - s.shown.y) * .75 };
+  if (!s.pos || now - s.pos.t > 110) { s.shown = null; return; }   // gone from the picture: marker goes
+  s.shown = { x: s.pos.x * W, y: s.pos.y * H };
 
   const trail = s.trail.filter(p => now - p.t < 140);
   g.lineCap = "round";
@@ -676,6 +691,7 @@ function draw() {
 
 /* ---------- Setting the stick colours ---------- */
 function ask(i) {
+  if (setting === i) { setting = null; $("s" + i).classList.remove("on"); say(""); return; }
   setting = i;
   $("s0").classList.toggle("on", i === 0);
   $("s1").classList.toggle("on", i === 1);
@@ -725,30 +741,46 @@ canvas.onpointerdown = e => {
     if (d) { d.play(.8); d.flash = performance.now(); }
     return;
   }
-  const p = readFrame();
-  const cx = Math.round(x * p.width), cy = Math.round(y * p.height);
-  // average the bright pixels around the finger
-  let n = 0, hx = 0, hy = 0, sat = 0, val = 0;
-  for (let y = cy - 7; y <= cy + 7; y++) for (let x = cx - 7; x <= cx + 7; x++) {
-    if (x < 0 || y < 0 || x >= p.width || y >= p.height) continue;
-    const i = (y * p.width + x) * 4;
-    const [h, s, v] = hsv(p.data[i], p.data[i + 1], p.data[i + 2]);
-    if (s < .55 || v < .25 || (h > 8 && h < 45 && s < .75)) continue;   // skip dull and skin
-    n++; sat += s; val += v;
-    hx += Math.cos(h * Math.PI / 180);
-    hy += Math.sin(h * Math.PI / 180);
+  const p = readFrame(480);
+  const cx = Math.round(x * p.width), cy = Math.round(y * p.height), R = 24;
+  const fail = text => {
+    const i = setting;
+    say(text, true);
+    setTimeout(() => { if (setting === i && i !== null) say("Tap the tip of stick " + (i + 1) + " on screen"); }, 2700);
+  };
+  // the most vivid non-skin pixel near the tap decides the colour, then every pixel of that colour is averaged
+  let best = null, bestScore = 0;
+  const vivid = (px, py) => {
+    if (px < 0 || py < 0 || px >= p.width || py >= p.height) return null;
+    const i = (py * p.width + px) * 4, [h, s, v] = hsv(p.data[i], p.data[i + 1], p.data[i + 2]);
+    if (s < .45 || v < .22 || (h > 8 && h < 45 && s < .75)) return null;
+    return { h, s, v };
+  };
+  for (let py = cy - R; py <= cy + R; py++) for (let px = cx - R; px <= cx + R; px++) {
+    const q = vivid(px, py);
+    if (!q) continue;
+    const score = q.s * q.v / (1 + Math.hypot(px - cx, py - cy) / 12);
+    if (score > bestScore) { bestScore = score; best = q; }
   }
-  if (n < 5) { say("No bright colour there. Tap the coloured tip of your stick."); return; }
+  if (!best) { fail("No bright colour there. Tap the coloured tip of your stick."); return; }
+  let n = 0, sat = 0, val = 0, hx = 0, hy = 0;
+  for (let py = cy - R; py <= cy + R; py++) for (let px = cx - R; px <= cx + R; px++) {
+    const q = vivid(px, py);
+    if (!q || hueGap(q.h, best.h) > 18) continue;
+    n++; sat += q.s; val += q.v;
+    hx += Math.cos(q.h * Math.PI / 180); hy += Math.sin(q.h * Math.PI / 180);
+  }
+  if (n < 3) { fail("Not enough colour there. Tap closer to the tip."); return; }
   const hue = (Math.atan2(hy, hx) * 180 / Math.PI + 360) % 360;
   const other = sticks[1 - setting];
-  if (other.color && hueGap(hue, other.base) < 35) { say("Too similar to the other stick. Use a different colour."); return; }
-  useColour(setting, [hue, sat / n, val / n]);
-  // remember which end of the stick was tapped
-  const patch = patches(p.data, p.width, p.height, sticks[setting].color, cx - 60, cy - 60, cx + 60, cy + 60, false)
+  if (other.color && hueGap(hue, other.base) < 35) { fail("Too similar to the other stick. Use a different colour."); return; }
+  const i = setting;
+  useColour(i, [hue, sat / n, val / n]);
+  const patch = patches(p.data, p.width, p.height, sticks[i].color, cx - 90, cy - 90, cx + 90, cy + 90, false)
     .sort((a, b) => b.n - a.n)[0];
-  if (patch && Math.hypot(cx - patch.cx, cy - patch.cy) > 3) sticks[setting].dir = { x: cx - patch.cx, y: cy - patch.cy };
+  if (patch && Math.hypot(cx - patch.cx, cy - patch.cy) > 3) sticks[i].dir = { x: cx - patch.cx, y: cy - patch.cy };
   save();
-  say("Stick " + (setting + 1) + " ready", true);
+  say("Stick " + (i + 1) + " ready", true);
   setting = null;
 };
 
