@@ -709,14 +709,8 @@ function useColour(i, c) {
   b.classList.remove("on");
   $("r" + i).hidden = false;
 }
-function save() {
-  try { localStorage.setItem("wavinair-sticks", JSON.stringify(sticks.map(s => s.color))); } catch (e) {}
-}
-function load() {
-  try {
-    (JSON.parse(localStorage.getItem("wavinair-sticks")) || []).forEach((c, i) => c && useColour(i, c));
-  } catch (e) {}
-}
+function save() {}   // sticks are never kept: every visit starts with none
+function load() { try { localStorage.removeItem("wavinair-sticks"); localStorage.removeItem("wavinair-options-orient"); } catch (e) {} }
 [0, 1].forEach(i => $("r" + i).onclick = () => {
   Object.assign(sticks[i], { color: null, pos: null, trail: [], shown: null });
   const b = $("s" + i);
@@ -839,7 +833,7 @@ function applyOrient() {
   sticks.forEach(s => { s.pos = null; s.maybe = null; s.trail = []; });
 }
 function saveOptions() {
-  try { localStorage.setItem("wavinair-options", JSON.stringify({ orient, showVideo, mirror, instrument, handsOn })); } catch (e) {}
+  try { localStorage.setItem("wavinair-options", JSON.stringify({ showVideo, mirror, instrument, handsOn })); } catch (e) {}
 }
 function showOptions() {
   $("cam").classList.toggle("on", showVideo);
@@ -872,7 +866,7 @@ $("cam").onclick = () => {
 };
 try {
   const o = JSON.parse(localStorage.getItem("wavinair-options"));
-  if (o) { orient = o.orient || "auto"; showVideo = o.showVideo !== false; mirror = o.mirror !== false; instrument = o.instrument === "piano" ? "piano" : "drums"; handsOn = o.handsOn !== false; }
+  if (o) { showVideo = o.showVideo !== false; mirror = o.mirror !== false; instrument = o.instrument === "piano" ? "piano" : "drums"; handsOn = o.handsOn !== false; }
 } catch (e) {}
 showOptions();
 
