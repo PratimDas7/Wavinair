@@ -1,26 +1,15 @@
- # Wavinair
+# Wavinair
 
-Play music in the air. No real instrument needed.
-
-Wavinair uses your camera to track your hands, so you can play
-virtual instruments on screen.
-
-## Features
-- Piano, drums and guitar
-- Hand tracking with MediaPipe
-- Sounds made in the browser
-- Free, with no API key
-- Can be installed as an app, with offline support
+Play air drums with coloured sticks. No real drum kit needed.
 
 ## How to play
-1. Open the app and tap **Start camera**.
-2. Face the front camera and keep your phone steady.
-3. Choose an instrument.
-4. Piano and drums: touch them with your index fingers.
-5. Guitar: touch a chord with one hand and strum with the other.
+1. Wrap bright green or blue tape on the tip of one or two sticks (or pens).
+2. Open the app and tap **Start**.
+3. Tap **Stick 1** (or **Stick 2**) and tap the coloured tip on screen.
+4. Swing down onto a drum to play.
 
 ## Built with
-HTML, CSS, JavaScript, MediaPipe and Web Audio API
+HTML, CSS, JavaScript, Canvas, Camera API, and Web Audio API.
 
 ## Privacy
-Camera video is processed on your device. The app's code does not upload it.
+Camera video is processed locally on your device. Nothing is uploaded.
