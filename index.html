@@ -2,452 +2,617 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
-<link rel="manifest" href="manifest.json">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Wavinair</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
 <style>
-  :root { --blue:#0095f6; --ink:#262626; --mute:#8e8e8e; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { margin:0; height:100%; background:#000; overflow:hidden; font-family:-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; touch-action:none; }
-  canvas { position:fixed; inset:0; width:100%; height:100%; display:block; }
-  video { display:none; }
+  :root { --blue:#0095f6; --paper:#ffffff; --ink:#262626; --grey:#efefef; --line:#dbdbdb; --mute:#737373; --red:#ed4956; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; overflow:hidden; background:var(--paper); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; user-select:none; }
+  #app { position:fixed; left:0; top:0; width:100%; height:100%; height:100dvh; overflow:hidden; transform-origin:0 0; background:#000; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; }
+  video { position:absolute; width:1px; height:1px; opacity:0; }
+  button { font:600 14px system-ui,sans-serif; border:0; cursor:pointer; color:var(--ink); background:none; }
   [hidden] { display:none !important; }
-  #bar { position:fixed; top:calc(env(safe-area-inset-top,0px) + 10px); left:50%; transform:translateX(-50%);
-    max-width:calc(100% - 16px); display:flex; align-items:center; gap:6px; flex-wrap:wrap; justify-content:center;
-    background:rgba(255,255,255,.96); border-radius:999px; padding:6px 8px; box-shadow:0 2px 12px rgba(0,0,0,.25); }
-  #bar .brand { font-weight:700; color:var(--blue); padding:0 8px; font-size:15px; }
-  .chip { display:flex; align-items:center; border:1px solid #dbdbdb; border-radius:999px; background:#fff; color:var(--ink); font-size:13px; overflow:hidden; }
-  .chip button { border:0; background:none; font:inherit; color:inherit; padding:7px 10px; cursor:pointer; }
-  .chip .x { padding:7px 10px 7px 4px; color:var(--mute); }
-  .chip .x:disabled { opacity:.3; cursor:default; }
-  .chip .dot { width:12px; height:12px; border-radius:50%; margin-left:9px; border:1.5px solid #bbb; }
-  .chip.wait { border-color:var(--blue); color:var(--blue); }
-  .tog { border:1px solid #dbdbdb; border-radius:999px; background:#fff; padding:7px 11px; font:inherit; font-size:13px; color:var(--ink); cursor:pointer; }
-  .tog.on { background:var(--ink); color:#fff; border-color:var(--ink); }
-  #msg { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom,0px) + 16px); transform:translateX(-50%);
-    background:rgba(0,0,0,.75); color:#fff; padding:9px 16px; border-radius:999px; font-size:14px; max-width:90%; text-align:center; pointer-events:none; }
-  #start { position:fixed; inset:0; background:#fff; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center; }
-  #start h1 { margin:0; font-size:38px; letter-spacing:-.5px; background:linear-gradient(45deg,#0095f6,#7b4dff); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  #start p { margin:0; color:var(--mute); max-width:320px; line-height:1.4; }
-  #go { border:0; background:var(--blue); color:#fff; font-weight:600; font-size:17px; font-family:inherit; padding:14px 56px; border-radius:10px; cursor:pointer; }
+  svg { width:22px; height:22px; display:block; }
+  .top { position:absolute; left:0; right:0; top:calc(8px + env(safe-area-inset-top)); padding:0 10px; display:flex; align-items:center; justify-content:space-between; pointer-events:none; }
+  .top > * { pointer-events:auto; }
+  .round { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.5); color:#fff; }
+  .round:active { background:rgba(0,0,0,.7); }
+  .tabs { display:flex; padding:3px; border-radius:22px; background:rgba(0,0,0,.5); }
+  .tabs span { padding:0 20px; line-height:34px; color:#fff; font-weight:700; letter-spacing:-.2px; }
+  .tabs button { height:34px; padding:0 18px; border-radius:18px; color:#fff; }
+  .tabs button.on { background:#fff; color:var(--ink); }
+  .chips { position:absolute; left:0; right:0; top:calc(58px + env(safe-area-inset-top)); display:flex; justify-content:center; gap:8px; pointer-events:none; }
+  .chip { pointer-events:auto; display:flex; align-items:center; height:34px; border-radius:18px; background:rgba(255,255,255,.95); box-shadow:0 1px 6px rgba(0,0,0,.3); }
+  .chip button { height:34px; padding:0 12px; display:flex; align-items:center; gap:7px; border-radius:18px; font-size:13px; }
+  .chip button.on { background:var(--blue); color:#fff; }
+  .chip .x { padding:0; width:30px; justify-content:center; font-size:20px; font-weight:400; color:var(--mute); }
+  .dot { width:12px; height:12px; border-radius:50%; border:2px solid var(--mute); }
+  .chip button.on .dot { border-color:#fff; }
+  #msg { position:absolute; top:calc(100px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); width:max-content; max-width:90%; padding:8px 15px; border-radius:18px; background:rgba(38,38,38,.92); color:#fff; font-size:13px; text-align:center; pointer-events:none; }
+  #msg:empty { display:none; }
+  #shade { position:absolute; inset:0; background:rgba(0,0,0,.45); z-index:3; display:flex; align-items:flex-end; justify-content:center; }
+  #sheet { width:min(480px,100%); max-height:92%; overflow:auto; background:var(--paper); border-radius:16px 16px 0 0; padding:8px 0 calc(14px + env(safe-area-inset-bottom)); }
+  #sheet .grab { width:36px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 6px; }
+  #sheet h2 { font-size:16px; text-align:center; padding:8px 0 10px; border-bottom:1px solid var(--line); }
+  .row { width:100%; height:54px; padding:0 18px; display:flex; align-items:center; justify-content:space-between; font-weight:500; font-size:15px; text-align:left; }
+  .row:active { background:var(--grey); }
+  .row em { font-style:normal; color:var(--mute); font-weight:400; }
+  .row.red { color:var(--red); font-weight:600; justify-content:center; border-top:1px solid var(--line); }
+  .sw { width:46px; height:28px; border-radius:14px; background:var(--line); position:relative; transition:background .15s; }
+  .sw::after { content:""; position:absolute; left:2px; top:2px; width:24px; height:24px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .15s; }
+  .row.on .sw { background:var(--blue); }
+  .row.on .sw::after { transform:translateX(18px); }
+  #intro { position:absolute; inset:0; overflow:auto; display:flex; background:var(--paper); text-align:center; z-index:2; }
+  #intro div { margin:auto; padding:24px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  #intro img { width:min(200px,55vw,34vh); }
+  #intro h1 { font-size:30px; letter-spacing:-.5px; }
+  .seg { display:flex; padding:3px; border-radius:10px; background:var(--grey); }
+  .seg button { padding:9px 28px; border-radius:8px; color:var(--mute); }
+  .seg button.on { background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.2); }
+  #intro p { color:var(--mute); font-size:15px; max-width:290px; line-height:1.5; }
+  #start { margin-top:8px; width:min(300px,80vw); padding:13px; border-radius:10px; color:#fff; font-size:15px; background:var(--blue); }
+  #start:active { background:#1877f2; }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
 <video id="v" playsinline muted></video>
-
-<div id="bar" hidden>
-  <span class="brand">Wavinair</span>
-  <div class="chip" id="chip0"><i class="dot"></i><button class="lab">Add stick 1</button><button class="x" aria-label="Remove stick 1" disabled>×</button></div>
-  <div class="chip" id="chip1"><i class="dot"></i><button class="lab">Add stick 2</button><button class="x" aria-label="Remove stick 2" disabled>×</button></div>
-  <button class="tog on" id="tMirror">Mirror</button>
-  <button class="tog on" id="tCam">Camera</button>
+<div id="app">
+<canvas id="c"></canvas>
+<div class="top">
+  <button class="round" id="home" aria-label="Home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></button>
+  <div class="tabs"><span>Wavinair</span></div>
+  <button class="round" id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.4"/><circle cx="8" cy="17" r="2.4"/></svg></button>
 </div>
-<div id="msg" hidden></div>
-
-<div id="start">
+<div class="chips">
+  <span class="chip"><button id="s0"><span class="dot"></span><b>Add stick</b></button><button class="x" id="r0" aria-label="Remove stick 1" hidden>&times;</button></span>
+  <span class="chip"><button id="s1"><span class="dot"></span><b>Add stick</b></button><button class="x" id="r1" aria-label="Remove stick 2" hidden>&times;</button></span>
+</div>
+<div id="msg"></div>
+<div id="shade" hidden><div id="sheet">
+  <div class="grab"></div>
+  <h2>Settings</h2>
+  <button class="row on" id="cam"><span>Show camera</span><i class="sw"></i></button>
+  <button class="row on" id="flip"><span>Mirror</span><i class="sw"></i></button>
+  <button class="row" id="rot"><span>Rotate screen</span><em id="rotv">Auto</em></button>
+  <button class="row red" id="rall">Remove both sticks</button>
+</div></div>
+<div id="intro"><div>
+  <img src="logo.png" alt="">
   <h1>Wavinair</h1>
-  <p>Play drums in the air. Put bright tape on the tip of a stick, then tap the tape on screen.</p>
-  <button id="go">Start</button>
+  <p>Play drums in the air with one or two sticks.</p>
+    <button id="start">Start playing</button>
+</div></div>
 </div>
 
 <script>
-"use strict";
 const $ = id => document.getElementById(id);
-const cv = $("c"), g = cv.getContext("2d"), vid = $("v");
-const PW = 480;                       // tracking image width (px)
-let PH = 270;
-const pc = document.createElement("canvas");
-const pg = pc.getContext("2d", { willReadFrequently:true });
-let vis, stack, list;                 // flood-fill buffers
-const MAXN = 6000;
+const video = $("v"), canvas = $("c"), g = canvas.getContext("2d", { alpha: false }), msg = $("msg");
+const small = document.createElement("canvas");
+const sg = small.getContext("2d", { willReadFrequently: true });
 
-let W = 0, H = 0, DPR = 1, mirror = true, showCam = true, running = false;
-let addIdx = -1;                      // which stick is waiting for a tap
+let orient = "auto", showVideo = true, playing = false, audio, master, noise, mirror = true, setting = null, W = 0, H = 0, msgTimer;
+const sticks = [0, 1].map(() => ({ color: null, ink: "#fff", trail: [], dir: { x: 0, y: -1 } }));
 
-/* ---------- filter: steady when still, quick when moving ---------- */
-class OE {
-  constructor(mc = 1.5, b = 0.03, dc = 1) { this.mc = mc; this.b = b; this.dc = dc; this.x = null; this.dx = 0; }
-  a(c, dt) { const t = 1 / (2 * Math.PI * c); return 1 / (1 + t / dt); }
-  f(v, dt) {
-    if (this.x === null) { this.x = v; this.dx = 0; return v; }
-    this.dx += this.a(this.dc, dt) * ((v - this.x) / dt - this.dx);
-    this.x += this.a(this.mc + this.b * Math.abs(this.dx), dt) * (v - this.x);
-    return this.x;
-  }
-  reset() { this.x = null; this.dx = 0; }
+function say(text, hide) {
+  clearTimeout(msgTimer);
+  msg.textContent = text;
+  if (hide) msgTimer = setTimeout(() => msg.textContent = "", 2500);
 }
 
-/* ---------- sticks ---------- */
-const COLORS = ["#ff2d55", "#00c2ff"];
-const sticks = [0, 1].map(i => ({
-  i, hsv: null, active: false, miss: 0, cand: null, candN: 0,
-  pp: null, pv: { x:0, y:0 }, dir: null, t: 0,
-  fx: new OE(), fy: new OE(), sx: 0, sy: 0, svy: 0, armed: false, armT: 0, peak: 0, trail: []
-}));
-
-function resetTrack(st) {
-  st.active = false; st.miss = 0; st.cand = null; st.candN = 0; st.pp = null;
-  st.pv = { x:0, y:0 }; st.dir = null; st.fx.reset(); st.fy.reset();
-  st.armed = false; st.peak = 0; st.trail.length = 0; st.svy = 0;
-}
-
-/* ---------- colour match ---------- */
-function match(d, i, st) {
-  const r = d[i], gg = d[i + 1], b = d[i + 2];
-  const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), df = mx - mn;
-  if (mx < st.vmin || df === 0 || df / mx < st.smin) return false;
-  let h;
-  if (mx === r) h = 60 * (((gg - b) / df + 6) % 6);
-  else if (mx === gg) h = 60 * ((b - r) / df + 2);
-  else h = 60 * ((r - gg) / df + 4);
-  let dh = Math.abs(h - st.h); if (dh > 180) dh = 360 - dh;
-  return dh <= st.tol;
-}
-
-function flood(d, seed, st) {
-  vis.fill(0);
-  let sp = 0, n = 0;
-  stack[sp++] = seed; vis[seed] = 1;
-  while (sp) {
-    const p = stack[--sp];
-    if (n >= MAXN) return 0;          // too big: background, not a stick tip
-    list[n++] = p;
-    const x = p % PW;
-    let q;
-    if (x > 0)       { q = p - 1;  if (!vis[q] && match(d, q * 4, st)) { vis[q] = 1; stack[sp++] = q; } }
-    if (x < PW - 1)  { q = p + 1;  if (!vis[q] && match(d, q * 4, st)) { vis[q] = 1; stack[sp++] = q; } }
-    if (p >= PW)     { q = p - PW; if (!vis[q] && match(d, q * 4, st)) { vis[q] = 1; stack[sp++] = q; } }
-    if (p < PW * (PH - 1)) { q = p + PW; if (!vis[q] && match(d, q * 4, st)) { vis[q] = 1; stack[sp++] = q; } }
-  }
-  return n;
-}
-
-function findSeed(d, st, dt) {
-  if (st.pp) {                        // local search around where the stick should be
-    const cx = st.pp.x + st.pv.x * dt, cy = st.pp.y + st.pv.y * dt;
-    const R = Math.min(140, 30 + Math.hypot(st.pv.x, st.pv.y) * dt * 2.5);
-    const x0 = Math.max(0, Math.floor(cx - R)), x1 = Math.min(PW - 1, Math.ceil(cx + R));
-    const y0 = Math.max(0, Math.floor(cy - R)), y1 = Math.min(PH - 1, Math.ceil(cy + R));
-    let best = -1, bd = 1e9;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const dd = (x - cx) * (x - cx) + (y - cy) * (y - cy);
-      if (dd < bd && match(d, (y * PW + x) * 4, st)) { bd = dd; best = y * PW + x; }
-    }
-    if (best >= 0) return best;
-  }
-  // whole-frame search: pick the densest patch of the colour
-  const C = 16, gw = Math.ceil(PW / C), gh = Math.ceil(PH / C);
-  const cnt = new Uint16Array(gw * gh), pick = new Int32Array(gw * gh).fill(-1);
-  for (let y = 0; y < PH; y += 2) for (let x = 0; x < PW; x += 2) {
-    const p = y * PW + x;
-    if (match(d, p * 4, st)) { const c = ((y / C) | 0) * gw + ((x / C) | 0); cnt[c]++; pick[c] = p; }
-  }
-  let bc = -1, bn = 3;
-  for (let c = 0; c < cnt.length; c++) if (cnt[c] > bn) { bn = cnt[c]; bc = c; }
-  return bc >= 0 ? pick[bc] : -1;
-}
-
-/* Blob -> tip. The tip is the END of the coloured patch, found along its long axis. */
-function blobTip(n, st) {
-  let sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
-  for (let k = 0; k < n; k++) {
-    const p = list[k], x = p % PW + 0.5, y = ((p / PW) | 0) + 0.5;
-    sx += x; sy += y; sxx += x * x; sxy += x * y; syy += y * y;
-  }
-  const mx = sx / n, my = sy / n;
-  const cxx = sxx / n - mx * mx, cyy = syy / n - my * my, cxy = sxy / n - mx * my;
-  const th = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
-  let ax = Math.cos(th), ay = Math.sin(th);
-  const tr = cxx + cyy, det = Math.sqrt(Math.max(0, (cxx - cyy) * (cxx - cyy) / 4 + cxy * cxy));
-  const l1 = tr / 2 + det, l2 = Math.max(tr / 2 - det, 0.01);
-  const elong = Math.sqrt(l1 / l2);
-
-  if (elong < 1.5 || n < 12) {        // round blob (stick pointing at camera): keep the centre
-    return { x: mx, y: my, cx: mx, cy: my, dir: st.dir };
-  }
-  // which end is the tip? keep the same direction as last frame; first time, point away from the bottom of the picture
-  let ref = st.dir;
-  if (!ref) { const rx = mx - PW / 2, ry = my - PH; const L = Math.hypot(rx, ry) || 1; ref = { x: rx / L, y: ry / L }; }
-  if (ax * ref.x + ay * ref.y < 0) { ax = -ax; ay = -ay; }
-  let tmax = -1e9;
-  for (let k = 0; k < n; k++) {
-    const p = list[k], t = (p % PW + 0.5 - mx) * ax + (((p / PW) | 0) + 0.5 - my) * ay;
-    if (t > tmax) tmax = t;
-  }
-  // average only the pixels at the very end (within ~1.5 px), so the point sits on the tip, not the middle
-  let ex = 0, ey = 0, en = 0;
-  for (let k = 0; k < n; k++) {
-    const p = list[k], x = p % PW + 0.5, y = ((p / PW) | 0) + 0.5;
-    if ((x - mx) * ax + (y - my) * ay >= tmax - 1.5) { ex += x; ey += y; en++; }
-  }
-  // put the point on the axis at the true end
-  const tipx = mx + ax * tmax, tipy = my + ay * tmax;
-  return { x: en ? (ex / en + tipx) / 2 : tipx, y: en ? (ey / en + tipy) / 2 : tipy, cx: mx, cy: my, dir: { x: ax, y: ay } };
-}
-
-function track(st, d, now) {
-  const dt = Math.max(0.004, Math.min(0.1, (now - (st.t || now - 16)) / 1000));
-  st.t = now;
-  const seed = findSeed(d, st, dt);
-  let n = 0;
-  if (seed >= 0) n = flood(d, seed, st);
-  if (n < 5) {                        // not found
-    if (++st.miss >= 3) { const was = st.active; resetTrack(st); st.t = now; return was; }
-    return false;
-  }
-  const b = blobTip(n, st);
-  if (!st.active) {                   // need 3 frames in the same spot before we trust it
-    if (st.cand && Math.hypot(st.cand.x - b.cx, st.cand.y - b.cy) < 25) st.candN++;
-    else st.candN = 1;
-    st.cand = { x: b.cx, y: b.cy };
-    st.dir = b.dir;
-    if (st.candN < 3) return false;
-    st.active = true; st.pp = { x: b.x, y: b.y }; st.pv = { x:0, y:0 };
-  }
-  st.miss = 0;
-  const pv = { x: (b.x - st.pp.x) / dt, y: (b.y - st.pp.y) / dt };
-  st.pv.x += 0.6 * (pv.x - st.pv.x); st.pv.y += 0.6 * (pv.y - st.pv.y);
-  st.pp = { x: b.x, y: b.y };
-  if (b.dir) st.dir = b.dir;
-
-  const s = toScreen(b.x, b.y);
-  const px = st.sx, py = st.sy;
-  st.sx = st.fx.f(s.x, dt); st.sy = st.fy.f(s.y, dt);
-  if (st.trail.length === 0) { st.svy = 0; }
-  else st.svy += 0.6 * (((st.sy - py) / dt) - st.svy);
-  st.trail.push({ x: st.sx, y: st.sy, t: now });
-  while (st.trail.length > 10) st.trail.shift();
-  hitTest(st, now);
-  return true;
-}
-
-/* ---------- video <-> screen mapping (cover fit) ---------- */
-function geo() {
-  const vw = vid.videoWidth || 16, vh = vid.videoHeight || 9;
-  const sc = Math.max(W / vw, H / vh);
-  return { vw, vh, sc, ox: (W - vw * sc) / 2, oy: (H - vh * sc) / 2 };
-}
-function toScreen(px, py) {
-  const G = geo();
-  const vx = px / PW * G.vw, vy = py / PH * G.vh;
-  return { x: G.ox + (mirror ? G.vw - vx : vx) * G.sc, y: G.oy + vy * G.sc };
-}
-function toProc(sx, sy) {
-  const G = geo();
-  let vx = (sx - G.ox) / G.sc; const vy = (sy - G.oy) / G.sc;
-  if (mirror) vx = G.vw - vx;
-  return { x: vx / G.vw * PW, y: vy / G.vh * PH };
-}
-
-/* ---------- drums ---------- */
-const pads = [
-  { id:"hat",   fx:.13, fy:.60, kind:"cym",  name:"Hi-hat" },
-  { id:"snare", fx:.33, fy:.76, kind:"drum", name:"Snare" },
-  { id:"tom",   fx:.50, fy:.54, kind:"drum", name:"Tom" },
-  { id:"floor", fx:.70, fy:.76, kind:"drum", name:"Floor" },
-  { id:"crash", fx:.87, fy:.60, kind:"cym",  name:"Crash" }
-];
-function layout() {
-  const r = Math.max(34, Math.min(W * 0.1, H * 0.14, 90));
-  pads.forEach(p => { p.x = p.fx * W; p.y = p.fy * H; p.r = r; });
-}
-function hitTest(st, now) {
-  const thr = H * 0.35;
-  if (st.svy > thr) { st.armed = true; st.armT = now; st.peak = Math.max(st.peak, st.svy); }
-  else if (st.svy < 0 || now - st.armT > 250) { st.armed = false; st.peak = 0; }
-  if (!st.armed) return;
-  let best = null, bd = 1e9;
-  for (const p of pads) {
-    const d = Math.hypot(st.sx - p.x, st.sy - p.y);
-    if (d <= p.r * 1.1 && d < bd) { bd = d; best = p; }
-  }
-  if (best) {
-    best.flash = 1;
-    play(best.id, Math.min(1, 0.35 + st.peak / (H * 2.5)));
-    st.armed = false; st.peak = 0;
-  }
-}
-
-/* ---------- sound ---------- */
-let ac, master, noiseBuf;
+/* ---------- Sound ---------- */
 function initAudio() {
-  ac = new (window.AudioContext || window.webkitAudioContext)();
-  master = ac.createGain(); master.gain.value = 0.9;
-  const comp = ac.createDynamicsCompressor();
-  comp.threshold.value = -6; comp.knee.value = 20; comp.ratio.value = 3;
-  master.connect(comp); comp.connect(ac.destination);
-  noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
-  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-}
-function tone(f0, f1, dur, vol, type = "sine") {
-  const t = ac.currentTime, o = ac.createOscillator(), v = ac.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
-  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(v); v.connect(master); o.start(t); o.stop(t + dur + 0.02);
-}
-function noise(dur, vol, hp, q = 0.7) {
-  const t = ac.currentTime, s = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain();
-  s.buffer = noiseBuf; f.type = "highpass"; f.frequency.value = hp; f.Q.value = q;
-  v.gain.setValueAtTime(vol, t); v.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  s.connect(f); f.connect(v); v.connect(master); s.start(t, Math.random()); s.stop(t + dur + 0.02);
-}
-function play(id, v) {
-  if (!ac) return;
-  if (ac.state === "suspended") ac.resume();
-  if (id === "snare") { noise(0.2, 0.9 * v, 1500); tone(200, 120, 0.12, 0.7 * v, "triangle"); }
-  else if (id === "tom") tone(180, 90, 0.35, 1.0 * v);
-  else if (id === "floor") tone(110, 55, 0.5, 1.1 * v);
-  else if (id === "hat") noise(0.07, 0.6 * v, 7000);
-  else if (id === "crash") { noise(1.3, 0.7 * v, 4000, 0.5); tone(420, 380, 0.6, 0.12 * v, "square"); }
+  audio = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
+  const limiter = audio.createDynamicsCompressor();
+  limiter.threshold.value = -4;
+  limiter.knee.value = 4;
+  limiter.ratio.value = 12;
+  limiter.attack.value = .002;
+  limiter.release.value = .08;
+  limiter.connect(audio.destination);
+  master = audio.createGain();
+  master.gain.value = .7;
+  master.connect(limiter);
+  noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const d = noise.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
 }
 
-/* ---------- drawing ---------- */
-function drawPad(p) {
-  const f = p.flash || 0; if (p.flash) p.flash = Math.max(0, p.flash - 0.08);
-  g.save(); g.translate(p.x, p.y);
-  const sq = p.kind === "cym" ? 0.55 : 0.8;   // slight tilt so they look like a kit
-  g.scale(1, sq);
-  if (p.kind === "drum") {
-    g.beginPath(); g.arc(0, 0, p.r, 0, 7); g.fillStyle = "#8b1c1c"; g.fill();
-    g.beginPath(); g.arc(0, 0, p.r * 0.88, 0, 7);
-    g.fillStyle = f > 0 ? `rgb(${241 - 200 * f | 0},${230 - 90 * f | 0},${207 + 40 * f | 0})` : "#f1e6cf"; g.fill();
-    g.lineWidth = Math.max(3, p.r * 0.1); g.strokeStyle = "#c9ccd1"; g.stroke();
-  } else {
-    const gr = g.createRadialGradient(0, 0, p.r * 0.1, 0, 0, p.r);
-    gr.addColorStop(0, f > 0 ? "#fff3b0" : "#e8c565"); gr.addColorStop(1, "#a9821f");
-    g.beginPath(); g.arc(0, 0, p.r, 0, 7); g.fillStyle = gr; g.fill();
-    g.lineWidth = 2; g.strokeStyle = "#7a5c10"; g.stroke();
-    g.beginPath(); g.arc(0, 0, p.r * 0.14, 0, 7); g.fillStyle = "#5c4508"; g.fill();
-  }
-  g.restore();
+function envelope(volume, length) {
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(volume, audio.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + length);
+  gain.connect(master);
+  return gain;
 }
-function drawStick(st) {
-  if (!st.active) return;
-  const col = COLORS[st.i], tr = st.trail;
-  for (let k = 1; k < tr.length; k++) {
-    g.strokeStyle = col; g.globalAlpha = k / tr.length * 0.6; g.lineWidth = 2 + k * 0.8; g.lineCap = "round";
-    g.beginPath(); g.moveTo(tr[k - 1].x, tr[k - 1].y); g.lineTo(tr[k].x, tr[k].y); g.stroke();
+
+function tone(freq, end, type, volume, length) {
+  const o = audio.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, audio.currentTime);
+  o.frequency.exponentialRampToValueAtTime(end, audio.currentTime + length);
+  o.connect(envelope(volume, length));
+  o.start();
+  o.stop(audio.currentTime + length);
+}
+
+function hiss(volume, length, cutoff) {
+  const s = audio.createBufferSource(), f = audio.createBiquadFilter();
+  s.buffer = noise;
+  f.type = "highpass";
+  f.frequency.value = cutoff;
+  s.connect(f);
+  f.connect(envelope(volume, length));
+  s.start();
+  s.stop(audio.currentTime + length);
+}
+
+// x, y = position on the screen (0 to 1)
+const DRUMS = [
+  { name: "Hi-hat", x: .17,  y: .55, color: "#ffd60a", metal: true, play: v => hiss(.5 * v, .08, 7000) },
+  { name: "Tom",    x: .50,  y: .53, color: "#bf5af2", play: v => tone(220, 110, "sine", v, .35) },
+  { name: "Crash",  x: .83,  y: .55, color: "#ff9f0a", metal: true, play: v => hiss(.5 * v, 1.2, 4000) },
+  { name: "Snare",  x: .335, y: .76, color: "#0a84ff", play: v => { hiss(.8 * v, .2, 1500); tone(190, 120, "triangle", .5 * v, .15); } },
+  { name: "Kick",   x: .665, y: .76, color: "#ff375f", play: v => tone(150, 45, "sine", 1.2 * v, .4) }
+];
+let R = 50;
+function layout() {
+  const tall = H > W;
+  R = tall ? Math.min(W * .135, H * .09) : Math.min(W * .09, H * .16);
+  const spots = tall
+    ? [[.15, .56], [.50, .54], [.85, .56], [.325, .76], [.675, .76]]
+    : [[.12, .55], [.50, .50], [.88, .55], [.31, .76], [.69, .76]];
+  DRUMS.forEach((d, i) => [d.x, d.y] = spots[i]);
+}
+
+/* ---------- Colour tracking ---------- */
+function hsv(r, gr, b) {
+  const max = Math.max(r, gr, b), d = max - Math.min(r, gr, b);
+  let h = 0;
+  if (d) h = max === r ? ((gr - b) / d + 6) % 6 : max === gr ? (b - r) / d + 2 : (r - gr) / d + 4;
+  return [h * 60, max ? d / max : 0, max / 255];
+}
+const hueGap = (a, b) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
+
+// "loose" is used only close to where the stick already is (blur, shadow, pointing at camera)
+function matches(data, i, c, loose) {
+  const r = data[i], gr = data[i + 1], b = data[i + 2];
+  const max = Math.max(r, gr, b), d = max - Math.min(r, gr, b);
+  if (max < (loose ? 32 : 45) || d < max * Math.max(loose ? .24 : .34, c[1] * (loose ? .36 : .52))) return false;
+  return hueGap(hsv(r, gr, b)[0], c[0]) < (loose ? 21 : 16);
+}
+
+let seenBuf = new Uint8Array(0);
+// all patches of one colour inside a box
+function patches(data, w, h, c, x0, y0, x1, y1, loose) {
+  x0 = Math.max(0, x0 | 0); y0 = Math.max(0, y0 | 0);
+  x1 = Math.min(w, Math.ceil(x1)); y1 = Math.min(h, Math.ceil(y1));
+  if (seenBuf.length !== w * h) seenBuf = new Uint8Array(w * h); else seenBuf.fill(0);
+  const seen = seenBuf, found = [];
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const start = y * w + x;
+    if (seen[start]) continue;
+    seen[start] = 1;
+    if (!matches(data, start * 4, c, loose)) continue;
+    const stack = [start], pixels = [];
+    let sx = 0, sy = 0;
+    while (stack.length) {
+      const p = stack.pop(), px = p % w, py = (p / w) | 0;
+      pixels.push(p); sx += px; sy += py;
+      // 8 neighbours, so a thin stick stays in one piece
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const qx = px + dx, qy = py + dy, q = qy * w + qx;
+        if (qx < x0 || qx >= x1 || qy < y0 || qy >= y1 || seen[q]) continue;
+        seen[q] = 1;
+        if (matches(data, q * 4, c, loose)) stack.push(q);
+      }
+    }
+    const n = pixels.length;
+    if (n >= 3) found.push({ n, cx: sx / n, cy: sy / n, pixels, w, h });
+  }
+  return found;
+}
+
+// the dot goes on the END of the coloured part; a round patch (stick facing camera) uses its middle
+function tipOf(patch, dir) {
+  const { pixels, cx, cy, w, h, n } = patch;
+  let xx = 0, yy = 0, xy = 0;
+  for (const p of pixels) {
+    const dx = p % w - cx, dy = ((p / w) | 0) - cy;
+    xx += dx * dx; yy += dy * dy; xy += dx * dy;
+  }
+  const angle = .5 * Math.atan2(2 * xy, xx - yy);
+  let ux = Math.cos(angle), uy = Math.sin(angle);
+  if (ux * dir.x + uy * dir.y < 0) { ux = -ux; uy = -uy; }   // stay on the same end
+  const spread = Math.hypot(xx - yy, 2 * xy);
+  const long = (xx + yy + spread) / Math.max(1, xx + yy - spread);   // how stretched it is
+  const mix = Math.max(0, Math.min(1, (long - 2) / 3));
+  let tx = cx, ty = cy;
+  if (mix > 0) {
+    let far = 0;
+    for (const p of pixels) far = Math.max(far, (p % w - cx) * ux + (((p / w) | 0) - cy) * uy);
+    let sx = 0, sy = 0, count = 0;
+    for (const p of pixels) {
+      const px = p % w, py = (p / w) | 0;
+      if ((px - cx) * ux + (py - cy) * uy >= far * .94) { sx += px; sy += py; count++; }
+    }
+    tx = cx + (sx / count - cx) * mix;
+    ty = cy + (sy / count - cy) * mix;
+    if (mix > .5) { dir.x = ux; dir.y = uy; }
+  }
+  return { x: (tx + .5) / w, y: (ty + .5) / h, cx: (cx + .5) / w, cy: (cy + .5) / h, n };
+}
+
+function find(stick, data, w, h, now) {
+  const last = stick.pos;
+  if (last && now - last.t < 150) {
+    // look where the stick should be now; the faster it moves, the wider the search
+    const dt = (now - last.t) / 1000;
+    const gx = last.cx + stick.vx * dt, gy = last.cy + stick.vy * dt;
+    const r = Math.min(.4, .12 + Math.hypot(stick.vx, stick.vy) * dt);
+    const score = p => Math.min(p.n, 300) / (1 + 20 * Math.hypot(p.cx / w - gx, p.cy / h - gy));
+    const need = Math.max(4, (stick.size || 0) * .18);          // a tiny speck is noise, not the stick
+    for (const loose of [false, true]) {
+      const near = patches(data, w, h, stick.color, (gx - r) * w, (gy - r) * h, (gx + r) * w, (gy + r) * h, loose).filter(p => p.n >= need);
+      if (near.length) return tipOf(near.sort((p, q) => score(q) - score(p))[0], stick.dir);
+    }
+    return null;
+  }
+  // lost: take the biggest patch, and only after seeing it twice (stops random jumps)
+  if (stick.skip) { stick.skip = false; return null; }          // the full search is the slow one: every other frame
+  stick.skip = true;
+  const best = patches(data, w, h, stick.color, 0, 0, w, h, false).filter(p => p.n >= 10).sort((p, q) => q.n - p.n)[0];
+  const before = stick.maybe;
+  stick.maybe = best ? { x: best.cx / w, y: best.cy / h, t: now, k: before && now - before.t < 160 && Math.hypot(best.cx / w - before.x, best.cy / h - before.y) < .08 ? before.k + 1 : 1 } : null;
+  if (!best || stick.maybe.k < 3) return null;                  // seen in three frames in the same place
+  stick.maybe = null;
+  stick.size = best.n;
+  return tipOf(best, stick.dir);
+}
+
+const targetAt = (x, y) => drumAt(x, y);
+
+function drumAt(x, y) {
+  return DRUMS.find(d => ((x - d.x) * W / (R * 1.02)) ** 2 + ((y - d.y) * H / (R * .7)) ** 2 < 1);
+}
+
+function track(stick, data, w, h, now) {
+  if (!stick.color) return;
+  const found = find(stick, data, w, h, now);
+  if (!found) {
+    // the marker goes away quickly when the stick is not in the picture
+    if (stick.pos && now - stick.pos.t > 90) { stick.size = 0; stick.shown = null; stick.pos = null; stick.inside = null; stick.trail = []; stick.armed = null; stick.rest = undefined; }
+    return;
+  }
+  const last = stick.pos;
+  stick.size = stick.size ? stick.size * .8 + found.n * .2 : found.n;
+  const pos = { x: found.x, y: found.y, cx: found.cx, cy: found.cy, t: now };
+  if (last && now - last.t < 150) {
+    // steady when the stick is still, follows instantly when it moves (speed-adaptive filter)
+    const dtm = Math.max(.004, (now - last.t) / 1000);
+    const speed = Math.hypot(pos.x - last.x, pos.y - last.y) / dtm;
+    const a = 1 / (1 + 1 / (2 * Math.PI * (2 + 45 * speed) * dtm));
+    pos.x = last.x + (pos.x - last.x) * a;
+    pos.y = last.y + (pos.y - last.y) * a;
+  }
+  stick.pos = pos;
+  stick.trail = stick.trail.filter(p => now - p.t < 140).concat(pos);
+  if (!last || now - last.t > 200) { stick.vx = stick.vy = 0; return; }
+  const dt = Math.max(.008, (now - last.t) / 1000);
+  stick.vx = (pos.cx - last.cx) / dt;   // whole patch: used to predict
+  stick.vy = (pos.cy - last.cy) / dt;
+  const down = (pos.y - last.y) / dt;   // tip: used to hit (+ means moving down)
+
+  strikeDrum(stick, last, pos, down, now, .2);
+}
+
+function strikeDrum(stick, last, pos, down, now, thr) {
+  let touched = null;
+  for (let k = 1; k <= 8 && !touched; k++) {
+    touched = targetAt(last.x + (pos.x - last.x) * k / 8, last.y + (pos.y - last.y) * k / 8);
+  }
+  stick.hits = stick.hits || {};
+  if (touched && touched !== stick.inside && down > thr && now - (stick.hits[touched.name] || 0) > 90) {
+    stick.hits[touched.name] = now;
+    stick.inside = touched;
+    stick.low = pos.y;
+    touched.play(Math.min(1, .45 + down * .25));
+    touched.flash = now;
+  }
+  // ready for the next hit after leaving the drum or lifting the tip a little
+  stick.low = Math.max(stick.low || 0, pos.y);
+  if (!touched || stick.low - pos.y > .035) { stick.inside = null; stick.low = pos.y; }
+}
+
+/* ---------- Camera picture ---------- */
+// draws the camera so that it fills the whole screen
+function paint(ctx, w, h) {
+  if (!video.videoWidth) return;
+  const s = Math.max(w / video.videoWidth, h / video.videoHeight);
+  const vw = video.videoWidth * s, vh = video.videoHeight * s;
+  ctx.save();
+  if (mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(video, (w - vw) / 2, (h - vh) / 2, vw, vh);
+  ctx.restore();
+}
+
+function readFrame(size) {
+  const k = (size || 400) / Math.max(W, H);
+  const w = Math.round(W * k), h = Math.round(H * k);
+  if (small.width !== w || small.height !== h) { small.width = w; small.height = h; }
+  paint(sg, w, h);
+  return sg.getImageData(0, 0, w, h);
+}
+
+// tracking runs once per camera frame
+function onFrame() {
+  if (!playing) return;
+  const now = performance.now();
+  if (sticks[0].color || sticks[1].color) {
+    const p = readFrame();
+    sticks.forEach(s => track(s, p.data, p.width, p.height, now));
+  }
+  if (playing) nextFrame();
+}
+function nextFrame() {
+  if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(onFrame);
+  else requestAnimationFrame(onFrame);
+}
+
+/* ---------- Drawing (runs at screen speed, so movement looks smooth) ---------- */
+function oval(x, y, rx, ry, fill, line, width) {
+  g.beginPath();
+  g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (line) { g.strokeStyle = line; g.lineWidth = width; g.stroke(); }
+}
+
+function drawDrum(d, now) {
+  const f = Math.max(0, 1 - (now - (d.flash || -1e9)) / 200);
+  const r = R * (1 + f * .08), ry = r * .46;
+  const x = d.x * W, y = d.y * H + f * 4, depth = d.metal ? 4 : r * .3;
+  const blue = g.createLinearGradient(x - r, y, x + r, y + depth);
+  blue.addColorStop(0, "#0a56a8");
+  blue.addColorStop(1, "#22c3dd");
+  // side of the drum
+  g.beginPath();
+  g.ellipse(x, y + depth, r, ry, 0, 0, Math.PI);
+  g.ellipse(x, y, r, ry, 0, Math.PI, 0, true);
+  g.closePath();
+  g.fillStyle = blue;
+  g.fill();
+  oval(x, y, r, ry, d.metal ? "rgba(224,247,252,.9)" : "rgba(247,247,245,.94)", blue, Math.max(3, r * .07));
+  if (d.metal) [.68, .34].forEach(k => oval(x, y, r * k, ry * k, null, "rgba(10,86,168,.35)", 1.5));
+  if (f) { g.globalAlpha = f * .85; oval(x, y, r, ry, "#22c3dd"); g.globalAlpha = 1; }
+  g.fillStyle = "#0d2340";
+  g.font = "700 " + Math.max(11, Math.min(20, r * .26)) + "px system-ui";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(d.name, x, y);
+}
+
+function drawStick(s, now) {
+  if (!s.pos || now - s.pos.t > 110) { s.shown = null; return; }   // gone from the picture: marker goes
+  s.shown = { x: s.pos.x * W, y: s.pos.y * H };
+
+  const trail = s.trail.filter(p => now - p.t < 140);
+  g.lineCap = "round";
+  for (let i = 1; i < trail.length; i++) {
+    g.beginPath();
+    g.moveTo(trail[i - 1].x * W, trail[i - 1].y * H);
+    g.lineTo(trail[i].x * W, trail[i].y * H);
+    g.globalAlpha = .8 * i / trail.length;
+    g.strokeStyle = s.ink;
+    g.lineWidth = 2 + 8 * i / trail.length;
+    g.stroke();
   }
   g.globalAlpha = 1;
-  g.beginPath(); g.arc(st.sx, st.sy, 11, 0, 7); g.fillStyle = "rgba(255,255,255,.9)"; g.fill();
-  g.beginPath(); g.arc(st.sx, st.sy, 7, 0, 7); g.fillStyle = col; g.fill();
-}
-function render() {
-  g.fillStyle = "#101010"; g.fillRect(0, 0, W, H);
-  if (showCam && vid.videoWidth) {
-    const G = geo();
-    g.save();
-    if (mirror) { g.translate(G.ox + G.vw * G.sc, G.oy); g.scale(-G.sc, G.sc); }
-    else { g.translate(G.ox, G.oy); g.scale(G.sc, G.sc); }
-    g.drawImage(vid, 0, 0);
-    g.restore();
-    g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, 0, W, H);
-  }
-  pads.forEach(drawPad);
-  sticks.forEach(drawStick);
+  oval(s.shown.x, s.shown.y, 9, 9, s.ink, "#fff", 3);
 }
 
-/* ---------- main loop ---------- */
-let lastT = -1;
-function loop(now) {
-  requestAnimationFrame(loop);
-  if (!running || vid.readyState < 2 || !vid.videoWidth) return;
-  const nh = Math.round(PW * vid.videoHeight / vid.videoWidth);
-  if (nh !== PH || pc.width !== PW) {
-    PH = nh; pc.width = PW; pc.height = PH;
-    vis = new Uint8Array(PW * PH); stack = new Int32Array(PW * PH); list = new Int32Array(MAXN + 8);
+function draw() {
+  if (!playing) return;
+  const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+  W = canvas.clientWidth;
+  H = canvas.clientHeight;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
   }
-  if (vid.currentTime !== lastT && sticks.some(s => s.hsv)) {
-    lastT = vid.currentTime;
-    pg.drawImage(vid, 0, 0, PW, PH);
-    const d = pg.getImageData(0, 0, PW, PH).data;
-    for (const st of sticks) if (st.hsv) track(st, d, now);
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const now = performance.now();
+  layout();
+  if (showVideo) paint(g, W, H);
+  else {
+    const bg = g.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#0d2340");
+    bg.addColorStop(1, "#06121f");
+    g.fillStyle = bg;
+    g.fillRect(0, 0, W, H);
   }
-  render();
+  DRUMS.forEach(d => drawDrum(d, now));
+  sticks.forEach(s => drawStick(s, now));
+  requestAnimationFrame(draw);
 }
 
-/* ---------- UI ---------- */
-let msgT;
-function say(t, ms = 2200) {
-  const m = $("msg"); m.textContent = t; m.hidden = false; clearTimeout(msgT);
-  if (ms) msgT = setTimeout(() => { m.hidden = true; }, ms);
+/* ---------- Setting the stick colours ---------- */
+function ask(i) {
+  if (setting === i) { setting = null; $("s" + i).classList.remove("on"); say(""); return; }
+  setting = i;
+  $("s0").classList.toggle("on", i === 0);
+  $("s1").classList.toggle("on", i === 1);
+  say("Tap the tip of stick " + (i + 1) + " on screen");
 }
-function refreshChips() {
-  sticks.forEach((st, i) => {
-    const c = $("chip" + i);
-    c.classList.toggle("wait", addIdx === i);
-    c.querySelector(".dot").style.background = st.hsv ? COLORS[i] : "transparent";
-    c.querySelector(".dot").style.borderColor = st.hsv ? COLORS[i] : "#bbb";
-    c.querySelector(".lab").textContent = st.hsv ? "Stick " + (i + 1) : (addIdx === i ? "Tap the tip" : "Add stick " + (i + 1));
-    c.querySelector(".x").disabled = !st.hsv && addIdx !== i;
-  });
-}
-sticks.forEach((st, i) => {
-  const c = $("chip" + i);
-  c.querySelector(".lab").onclick = () => {
-    addIdx = addIdx === i ? -1 : i;
-    if (addIdx === i) say("Tap the coloured tip of stick " + (i + 1), 0); else $("msg").hidden = true;
-    refreshChips();
-  };
-  c.querySelector(".x").onclick = () => {
-    st.hsv = null; resetTrack(st); if (addIdx === i) addIdx = -1; $("msg").hidden = true; refreshChips();
-  };
-});
-$("tMirror").onclick = e => { mirror = !mirror; e.currentTarget.classList.toggle("on", mirror); sticks.forEach(resetTrack); };
-$("tCam").onclick = e => { showCam = !showCam; e.currentTarget.classList.toggle("on", showCam); };
+[0, 1].forEach(i => $("s" + i).onclick = () => ask(i));
 
-function rgb2hsv(r, g_, b) {
-  const mx = Math.max(r, g_, b), mn = Math.min(r, g_, b), df = mx - mn;
-  let h = 0;
-  if (df) { if (mx === r) h = 60 * (((g_ - b) / df + 6) % 6); else if (mx === g_) h = 60 * ((b - r) / df + 2); else h = 60 * ((r - g_) / df + 4); }
-  return { h, s: mx ? df / mx : 0, v: mx / 255 };
+function useColour(i, c) {
+  const stick = sticks[i];
+  Object.assign(stick, { color: c.slice(), base: c[0], ink: "hsl(" + c[0] + ",95%,55%)", pos: null, maybe: null, trail: [], dir: { x: 0, y: -1 } });
+  const b = $("s" + i);
+  b.firstElementChild.style.background = stick.ink;
+  b.firstElementChild.style.borderColor = stick.ink;
+  b.querySelector("b").textContent = "Stick " + (i + 1);
+  b.classList.remove("on");
+  $("r" + i).hidden = false;
 }
-cv.addEventListener("pointerdown", e => {
-  if (addIdx < 0 || !running) return;
-  const p = toProc(e.clientX, e.clientY);
-  pg.drawImage(vid, 0, 0, PW, PH);
-  const x0 = Math.max(0, Math.min(PW - 9, Math.round(p.x) - 4)), y0 = Math.max(0, Math.min(PH - 9, Math.round(p.y) - 4));
-  const d = pg.getImageData(x0, y0, 9, 9).data;
-  let best = null, bs = -1;
-  for (let i = 0; i < d.length; i += 4) {          // the most vivid pixel nearby, so thin tips still work
-    const c = rgb2hsv(d[i], d[i + 1], d[i + 2]), sc = c.s * c.v;
-    if (sc > bs) { bs = sc; best = c; }
-  }
-  if (!best || best.s < 0.35 || best.v < 0.25) { say("No bright colour there. Tap the tape on the tip again.", 2500); return; }
-  if ((best.h < 40 || best.h > 345) && best.s < 0.55) { say("That looks like skin. Use green, blue or pink tape.", 2500); return; }
-  const st = sticks[addIdx];
-  Object.assign(st, { h: best.h, smin: Math.max(0.3, best.s * 0.55), vmin: Math.max(50, best.v * 255 * 0.45), tol: 18 });
-  st.hsv = best; resetTrack(st); st.t = 0;
-  say("Stick " + (addIdx + 1) + " ready"); addIdx = -1; refreshChips();
+function save() {}   // sticks are never kept: every visit starts with none
+function load() { try { localStorage.removeItem("wavinair-sticks"); localStorage.removeItem("wavinair-options-orient"); } catch (e) {} }
+[0, 1].forEach(i => $("r" + i).onclick = () => {
+  Object.assign(sticks[i], { color: null, pos: null, trail: [], shown: null });
+  const b = $("s" + i);
+  b.firstElementChild.style.background = "";
+  b.firstElementChild.style.borderColor = "";
+  b.querySelector("b").textContent = "Add stick";
+  b.classList.remove("on");
+  $("r" + i).hidden = true;
+  if (setting === i) setting = null;
+  save();
+  say("Stick " + (i + 1) + " removed", true);
 });
 
-function resize() {
-  DPR = Math.min(devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight;
-  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  g.setTransform(DPR, 0, 0, DPR, 0, 0);
-  layout(); sticks.forEach(resetTrack);
+function toApp(e) {
+  return turnedOn ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY };
 }
-addEventListener("resize", resize);
-addEventListener("orientationchange", () => setTimeout(resize, 200));
-resize();
 
-$("go").onclick = async () => {
+canvas.onpointerdown = e => {
+  const q = toApp(e), x = q.x / W, y = q.y / H;
+  if (setting === null) {          // a finger tap on a drum also plays it
+    const d = targetAt(x, y);
+    if (d) { d.play(.8); d.flash = performance.now(); }
+    return;
+  }
+  const p = readFrame(480);
+  const cx = Math.round(x * p.width), cy = Math.round(y * p.height), R = 24;
+  const fail = text => {
+    const i = setting;
+    say(text, true);
+    setTimeout(() => { if (setting === i && i !== null) say("Tap the tip of stick " + (i + 1) + " on screen"); }, 2700);
+  };
+  // the most vivid non-skin pixel near the tap decides the colour, then every pixel of that colour is averaged
+  let best = null, bestScore = 0;
+  const vivid = (px, py) => {
+    if (px < 0 || py < 0 || px >= p.width || py >= p.height) return null;
+    const i = (py * p.width + px) * 4, [h, s, v] = hsv(p.data[i], p.data[i + 1], p.data[i + 2]);
+    if (s < .45 || v < .22 || (h > 8 && h < 45 && s < .75)) return null;
+    return { h, s, v };
+  };
+  for (let py = cy - R; py <= cy + R; py++) for (let px = cx - R; px <= cx + R; px++) {
+    const q = vivid(px, py);
+    if (!q) continue;
+    const score = q.s * q.v / (1 + Math.hypot(px - cx, py - cy) / 12);
+    if (score > bestScore) { bestScore = score; best = q; }
+  }
+  if (!best) { fail("No bright colour there. Tap the coloured tip of your stick."); return; }
+  let n = 0, sat = 0, val = 0, hx = 0, hy = 0;
+  for (let py = cy - R; py <= cy + R; py++) for (let px = cx - R; px <= cx + R; px++) {
+    const q = vivid(px, py);
+    if (!q || hueGap(q.h, best.h) > 18) continue;
+    n++; sat += q.s; val += q.v;
+    hx += Math.cos(q.h * Math.PI / 180); hy += Math.sin(q.h * Math.PI / 180);
+  }
+  if (n < 3) { fail("Not enough colour there. Tap closer to the tip."); return; }
+  const hue = (Math.atan2(hy, hx) * 180 / Math.PI + 360) % 360;
+  const other = sticks[1 - setting];
+  if (other.color && hueGap(hue, other.base) < 35) { fail("Too similar to the other stick. Use a different colour."); return; }
+  const i = setting;
+  useColour(i, [hue, sat / n, val / n]);
+  const patch = patches(p.data, p.width, p.height, sticks[i].color, cx - 90, cy - 90, cx + 90, cy + 90, false)
+    .sort((a, b) => b.n - a.n)[0];
+  if (patch && Math.hypot(cx - patch.cx, cy - patch.cy) > 3) sticks[i].dir = { x: cx - patch.cx, y: cy - patch.cy };
+  save();
+  say("Stick " + (i + 1) + " ready", true);
+  setting = null;
+};
+
+/* ---------- Start ---------- */
+function keepAwake() {
+  if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
+}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && video.srcObject) keepAwake();
+});
+
+$("start").onclick = async () => {
   try {
-    initAudio();
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } }, audio: false });
-    vid.srcObject = stream; await vid.play();
-    $("start").hidden = true; $("bar").hidden = false; running = true;
-    try { if (navigator.wakeLock) navigator.wakeLock.request("screen"); } catch (e) {}
-    refreshChips();
-  } catch (err) {
-    say("Camera could not start: " + (err.message || err.name), 5000);
+    if (!audio) initAudio();
+    await audio.resume();
+    video.srcObject = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60, min: 24 } },
+      audio: false
+    });
+    await video.play();
+    $("intro").hidden = true;
+    playing = true;
+    keepAwake();
+    draw();
+    nextFrame();
+    say("Tap Add stick, then tap the tip of your stick");
+  } catch (e) {
+    $("intro").querySelector("p").textContent = "Could not start the camera: " + e.message;
   }
 };
-requestAnimationFrame(loop);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+$("home").onclick = () => {
+  playing = false;
+  setting = null;
+  say("");
+  if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
+  video.srcObject = null;
+  sticks.forEach(s => { s.pos = null; s.trail = []; });
+  $("shade").hidden = true;
+  $("intro").hidden = false;
+};
+
+let turnedOn = false;
+function applyOrient() {
+  const app = $("app"), wide = innerWidth > innerHeight;
+  turnedOn = (orient === "wide" && !wide) || (orient === "tall" && wide);
+  if (turnedOn) {
+    Object.assign(app.style, { width: innerHeight + "px", height: innerWidth + "px", transform: "translateX(" + innerWidth + "px) rotate(90deg)" });
+  } else {
+    Object.assign(app.style, { width: "", height: "", transform: "" });
+  }
+  $("rotv").textContent = { auto: "Auto", wide: "Wide", tall: "Tall" }[orient];
+  sticks.forEach(s => { s.pos = null; s.maybe = null; s.trail = []; });
+}
+function saveOptions() {
+  try { localStorage.setItem("wavinair-options", JSON.stringify({ showVideo, mirror })); } catch (e) {}
+}
+function showOptions() {
+  $("cam").classList.toggle("on", showVideo);
+  $("flip").classList.toggle("on", mirror);
+}
+$("gear").onclick = () => { $("shade").hidden = false; };
+$("shade").onclick = e => { if (e.target === $("shade")) $("shade").hidden = true; };
+$("rall").onclick = () => { $("r0").click(); $("r1").click(); $("shade").hidden = true; say("Both sticks removed", true); };
+$("rot").onclick = () => {
+  orient = { auto: "wide", wide: "tall", tall: "auto" }[orient];
+  applyOrient();
+  saveOptions();
+  say(orient === "auto" ? "Rotation follows your device" : "Screen turned to " + orient + ". Turn your device to match.", true);
+};
+$("cam").onclick = () => {
+  showVideo = !showVideo;
+  showOptions();
+  saveOptions();
+  say(showVideo ? "Camera picture on" : "Camera hidden. Tracking still works.", true);
+};
+try {
+  const o = JSON.parse(localStorage.getItem("wavinair-options"));
+  if (o) { showVideo = o.showVideo !== false; mirror = o.mirror !== false; }
+} catch (e) {}
+showOptions();
+
+// turning the device: start the search again on the new picture shape
+const turned = () => sticks.forEach(s => { s.pos = null; s.maybe = null; s.trail = []; });
+addEventListener("resize", applyOrient);
+video.addEventListener("resize", turned);
+load();
+applyOrient();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 </script>
 </body>
 </html>
